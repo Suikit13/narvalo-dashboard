@@ -2325,8 +2325,8 @@
     if (authState.authenticated) {
       const activeBtn = $('.tab-btn.is-active');
       if (activeBtn && activeBtn.style.display === 'none') {
-        const first = $('.tab-btn[data-tab]');
-        if (first && first.style.display !== 'none') first.click();
+        const first = $$('.tab-btn[data-tab]').find((b) => !b.hidden);
+        if (first) first.click();
         else { $$('.tab-panel').forEach((p) => p.classList.remove('is-active')); }
       }
     }
