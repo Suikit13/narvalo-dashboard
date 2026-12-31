@@ -141,7 +141,8 @@ python scripts\share.py --open
 python scripts\extract_dashboard.py --save "C:\...\MySave.sav"
 ```
 
-Save data is generated from `Docs` (`--docs`) and stored in `assets/data/`; snapshots of followed
+Save data is generated from the game's `Docs` folder, found in any Steam library or Epic install (`--docs` or the
+`SATISFACTORY_DOCS` environment variable override it), and stored in `assets/data/`; snapshots of followed
 saves are cached in `data/cache/` and `data/saves/`. The input map `assets/img/carte_monde.jpg` is
 provided.
 
