@@ -4,7 +4,7 @@
 Extraction des donnees du dashboard Satisfactory.
 
 Sources :
-  - la sauvegarde .sav (Narvalo [Suikit and AcnoLite]_autosave_2.sav, celle du projet Blender) ;
+  - la sauvegarde .sav (la derniere sauvegarde du dossier de sauvegardes du joueur) ;
   - les fichiers Docs du jeu installe (en-US.json + fr.json) pour les recettes, items, icones ;
   - la carte du jeu georeferencee (assets/img/carte_monde.jpg deja fournie).
 
@@ -38,15 +38,21 @@ if str(ROOT / "scripts" / "libs") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts" / "libs"))
 try:
     import satisfactory_save
-except ImportError:  # repli vers le projet Blender d'origine
-    _fallback = Path(r"C:\Users\Suikit\Documents\Projet par défaut\libs")
-    sys.path.insert(0, str(_fallback))
-    import satisfactory_save
+except ImportError as exc:  # pragma: no cover
+    raise SystemExit("satisfactory_save introuvable : vérifiez le dossier scripts/libs/.") from exc
 
-DEFAULT_SAVE = Path(
-    r"C:\Users\Suikit\AppData\Local\FactoryGame\Saved\SaveGames\76561199043747972"
-    r"\Narvalo [Suikit and AcnoLite]_autosave_2.sav"
-)
+
+def find_default_save() -> Path | None:
+    """Dernière sauvegarde Satisfactory trouvée dans le dossier de sauvegardes du joueur."""
+    import os
+    base = Path(os.environ.get("LOCALAPPDATA", "")) / "FactoryGame" / "Saved" / "SaveGames"
+    if not base.is_dir():
+        return None
+    saves = list(base.glob("*/*.sav"))
+    return max(saves, key=lambda p: p.stat().st_mtime) if saves else None
+
+
+DEFAULT_SAVE = find_default_save() or Path("save.sav")
 DEFAULT_DOCS = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Satisfactory\CommunityResources\Docs")
 
 # ---------------------------------------------------------------------------
@@ -685,7 +691,7 @@ def build_dashboard(save_path: Path, docs_dir: Path, generated_at: str, extracto
         "fileSize": save_path.stat().st_size if save_path.exists() else None,
         "sourceFile": display_source,
         "generatedAt": generated_at,
-        "blenderProject": "Narvalo_autosave_2.blend" if display_source == DEFAULT_SAVE.name else None,
+        "blenderProject": "Narvalo_autosave_2.blend" if (display_source or "").endswith("_autosave_2.sav") else None,
     }
 
     # ------------------------------------------------------------------

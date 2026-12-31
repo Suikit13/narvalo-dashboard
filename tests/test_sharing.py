@@ -217,10 +217,19 @@ class TmoleDownloadTest(ServerCase):
         for length, ok in (("10", False), ("4", True)):
             res = io.BytesIO(b"tmol")
             res.headers = {"Content-Length": length}
-            with mock.patch.object(server.urllib.request, "urlopen", return_value=res):
+            with mock.patch.object(server.urllib.request, "urlopen", return_value=res), \
+                    mock.patch.object(server, "_tmole_hash_ok", return_value=True):
                 path = server._tmole_path()
             self.assertEqual(path is not None, ok)
             self.assertEqual([p.name for p in (self.root / "data").glob("*.exe")], ["tmole.exe"] if ok else [])
+
+    def test_wrong_hash_is_refused(self):
+        res = io.BytesIO(b"tmol")
+        res.headers = {"Content-Length": "4"}
+        with mock.patch.object(server.urllib.request, "urlopen", return_value=res):
+            path = server._tmole_path()
+        self.assertIsNone(path)
+        self.assertEqual(list((self.root / "data").glob("*.exe")), [])
 
 
 if __name__ == "__main__":

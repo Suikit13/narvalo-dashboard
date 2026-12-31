@@ -52,6 +52,17 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOLS_DIR = ROOT / "tools"
 TMOLE = TOOLS_DIR / "tmole.exe"
 TMOLE_URL = "https://tunnelmole.com/downloads/tmole.exe"
+# Empreinte SHA-256 du binaire Tunnelmole épinglé (tools/tmole.exe version 1.0.x, décembre 2026)
+TMOLE_SHA256 = "f9215c75c66c5ee3f00821cbd1f07b7b5c3f98abc50ea97453221e2ad268bc06"
+
+
+def _file_sha256(path: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 DATA_DIR = ROOT / "data"
 URL_FILE = DATA_DIR / "public_url.txt"
 SHARE_LOG = DATA_DIR / "share.log"
@@ -123,7 +134,9 @@ def stop_server(proc: subprocess.Popen):
 
 def ensure_tmole() -> Path | None:
     if TMOLE.exists() and TMOLE.stat().st_size > 1_000_000:
-        return TMOLE
+        if _file_sha256(TMOLE) == TMOLE_SHA256:
+            return TMOLE
+        log("tmole.exe local ne correspond pas à l'empreinte attendue : retéléchargement…")
     TOOLS_DIR.mkdir(exist_ok=True)
     log("Tunnelmole introuvable : téléchargement depuis tunnelmole.com (environ 39 Mo)…")
     tmp = TMOLE.with_suffix(".download.exe")
@@ -146,8 +159,10 @@ def ensure_tmole() -> Path | None:
                         log(f"  téléchargement tmole : {done * 100 // total} %")
         if total and done != total:
             raise OSError("téléchargement incomplet")
+        if _file_sha256(tmp) != TMOLE_SHA256:
+            raise OSError("empreinte SHA-256 de tmole.exe incorrecte")
         os.replace(tmp, TMOLE)
-        log("tmole.exe téléchargé.")
+        log("tmole.exe téléchargé (empreinte vérifiée).")
         return TMOLE
     except Exception as exc:
         try:

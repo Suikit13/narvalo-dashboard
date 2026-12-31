@@ -738,14 +738,23 @@ INSTANCE_ID = secrets.token_hex(16)  # identifie ce processus dans /api/health
 ACTIVE_PORT = DEFAULT_PORT
 
 
+TMOLE_SHA256 = "f9215c75c66c5ee3f00821cbd1f07b7b5c3f98abc50ea97453221e2ad268bc06"
+
+
+def _tmole_hash_ok(path: Path) -> bool:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest() == TMOLE_SHA256
+    except Exception:
+        return False
+
+
 def _tmole_path() -> Path | None:
     for cand in (ROOT / "tools" / "tmole.exe", ROOT / "data" / "tmole.exe", SAVES_DIR.parent / "tmole.exe"):
-        if cand.exists() and cand.stat().st_size > 1_000_000:
+        if cand.exists() and cand.stat().st_size > 1_000_000 and _tmole_hash_ok(cand):
             return cand
     target = ROOT / "data" / "tmole.exe"
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".download.exe")
-    # shortcut: aucune empreinte vérifiée, à épingler dès que l'éditeur en publie une pour une version fixe
     try:
         req = urllib.request.Request("https://tunnelmole.com/downloads/tmole.exe", headers={"User-Agent": "NarvaloDashboard/2.0"})
         with urllib.request.urlopen(req, timeout=180) as r, tmp.open("wb") as f:
@@ -753,6 +762,8 @@ def _tmole_path() -> Path | None:
             total = int(r.headers.get("Content-Length") or 0)
             if total and f.tell() != total:
                 raise OSError("téléchargement incomplet")
+        if not _tmole_hash_ok(tmp):
+            raise OSError("empreinte SHA-256 incorrecte")
         os.replace(tmp, target)
         return target
     except Exception as exc:

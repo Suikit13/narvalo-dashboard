@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.3 — Privacy cleanup, pinned tunnel client, complete interface dictionary
+
+- Removed the author's personal Windows paths and Steam ID from `extract_dashboard.py`; the default save is detected from `%LOCALAPPDATA%\FactoryGame\Saved\SaveGames`.
+- Tunnelmole binary downloads are verified against a pinned SHA-256 hash (`f9215c75…bc06`) in both `share.py` and the server; mismatching files are refused.
+- GitHub private vulnerability reporting enabled; repository made public with no save data in history.
+- Added English launch scripts `Open dashboard.bat` and `Open dashboard (public).bat`.
+- Expanded FR/EN/ES/DE interface dictionary to cover all page headings, analysis table headers, map toolbar and import dialog labels (detailed analysis sentences remain French).
+- Documented decisions: public Compare limited to the displayed session; remote dashboard connection reserved to application administrators; any signed-in account may create a share code for the followed session; `satisfactory_save` comes from the `satisfactory-save` 0.11.0 package (GPLv3, bundled in `scripts/libs/`).
+
 ## v2.1.2 — Security fixes (pull request #1, thanks AcnoLite)
 
 - Security: stricter checks on data received from remote dashboards, on public requests, on accounts and on share codes. Updating is recommended.

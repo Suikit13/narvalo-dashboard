@@ -77,7 +77,8 @@ orange selected).
   request arriving during another analysis is asked to retry.
 - **Remote data limits:** 2,000 saves, 200 MB and 5 minutes per save; redirects and system proxies are
   not used.
-- **Limit:** the downloaded Tunnelmole client is not checked against a publisher hash.
+- **Limit:** the Tunnelmole client is pinned and verified by SHA-256 before use.
+- **Decisions:** public Compare is limited to the displayed session; connecting a remote dashboard is reserved to application administrators; any signed-in account may still create a share code for the followed session. The `satisfactory_save` binary comes from the `satisfactory-save` 0.11.0 package (GPLv3, bundled in `scripts/libs/`).
 - **Limit:** panel permissions restrict the interface and compare API; once logged in, the active
   save data remains downloadable in the browser.
 
