@@ -357,39 +357,39 @@ def api_compare(a_id: str, b_id: str, public: bool = False) -> tuple[int, dict]:
             for i in range(0, len(P), 3):
                 inf = infos[P[i + 2]]
                 z = V[i // 3][0] if i // 3 < len(V) else None
-                out[(inf.get("cls"), P[i], P[i + 1])] = {"x": P[i], "y": P[i + 1], "z": z, "info": inf}
+                out[(inf.get("cls"), P[i], P[i + 1], z)] = {"x": P[i], "y": P[i + 1], "z": z, "info": inf}
         return out
 
     def points(d, layer):
         L = d["map"]["layers"][layer]
         classes = L.get("classes") or []
         P = L["points"]
+        V = (d["map"].get("v3") or {}).get(layer) or []
         out = {}
         for i in range(0, len(P), 3):
+            z = V[i // 3][0] if i // 3 < len(V) else None  # sans l'altitude, les étages se confondent
             cls = classes[P[i + 2]]["cls"] if classes and P[i + 2] < len(classes) else str(P[i + 2])
-            out[(cls, P[i], P[i + 1])] = (P[i], P[i + 1])
+            out[(cls, P[i], P[i + 1], z)] = (P[i], P[i + 1])
         return out
 
     def named_counts(d, layer):
         L = d["map"]["layers"][layer]
         return {c["cls"]: c["name"] for c in (L.get("classes") or [])}
 
-    def flat(d, key):
+    def flat(d, key, name):
+        # e[3] numérote v3.sizes dans l'ordre de découverte de chaque fichier : comparer les dimensions, pas ce numéro
         v3 = d["map"].get("v3") or {}
-        out = {}
-        for e in v3.get(key, []):
-            out[tuple(e[:4])] = (e[0], e[1])
-        return out
+        return {(name, *e[:3], *v3["sizes"][e[3]]): (e[0], e[1]) for e in v3.get(key, [])}
 
-    def layer_diff(pa, pb, names, generic=None):
+    def layer_diff(pa, pb, names):
         added = [k for k in pb if k not in pa and not str(k[0]).startswith(("BP_Locomotive", "BP_FreightWagon", "BP_Truck", "BP_Train"))]
         removed = [k for k in pa if k not in pb and not str(k[0]).startswith(("BP_Locomotive", "BP_FreightWagon", "BP_Truck", "BP_Train"))]
         by_class = {}
         for k in added:
-            c = by_class.setdefault(k[0], {"cls": k[0], "name": names.get(k[0], generic or k[0]), "added": 0, "removed": 0})
+            c = by_class.setdefault(k[0], {"cls": k[0], "name": names.get(k[0], k[0]), "added": 0, "removed": 0})
             c["added"] += 1
         for k in removed:
-            c = by_class.setdefault(k[0], {"cls": k[0], "name": names.get(k[0], generic or k[0]), "added": 0, "removed": 0})
+            c = by_class.setdefault(k[0], {"cls": k[0], "name": names.get(k[0], k[0]), "added": 0, "removed": 0})
             c["removed"] += 1
         rows = sorted(by_class.values(), key=lambda r: -(r["added"] + r["removed"]))
         return {
@@ -407,7 +407,7 @@ def api_compare(a_id: str, b_id: str, public: bool = False) -> tuple[int, dict]:
         if k not in mb:
             removed.append(v)
         else:
-            ia, ib = ma[k]["info"], v["info"]
+            ia, ib = v["info"], mb[k]["info"]
             ch = []
             for f, label in (("recipe", "Recette"), ("potential", "Horloge"), ("boost", "Bonus"), ("active", "État")):
                 va, vb = ia.get(f), ib.get(f)
@@ -474,8 +474,8 @@ def api_compare(a_id: str, b_id: str, public: bool = False) -> tuple[int, dict]:
             "modified": modified[:CAP], "addedCount": len(added), "removedCount": len(removed), "modifiedCount": len(modified),
         },
         "layers": {
-            "foundations": layer_diff(flat(A, "foundations"), flat(B, "foundations"), {}, "Fondation"),
-            "walls": layer_diff(flat(A, "walls"), flat(B, "walls"), {}, "Mur / toit"),
+            "foundations": layer_diff(flat(A, "foundations", "Fondation"), flat(B, "foundations", "Fondation"), {}),
+            "walls": layer_diff(flat(A, "walls", "Mur / toit"), flat(B, "walls", "Mur / toit"), {}),
             "power": layer_diff(points(A, "power"), points(B, "power"), named_counts(A, "power") | named_counts(B, "power")),
             "logistics": layer_diff(points(A, "logistics"), points(B, "logistics"), named_counts(A, "logistics") | named_counts(B, "logistics")),
             "transport": layer_diff(points(A, "transport"), points(B, "transport"), named_counts(A, "transport") | named_counts(B, "transport")),
