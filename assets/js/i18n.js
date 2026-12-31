@@ -239,24 +239,6 @@
   var lang = 'fr';
   try { lang = localStorage.getItem('narvalo-lang') || 'fr'; } catch (_) { /* stockage indisponible */ }
   if (!D[Object.keys(D)[0]][lang] && lang !== 'fr') lang = 'fr';
-  var rev = {};
-  function buildReverse() {
-    rev = {};
-    Object.keys(D).forEach(function (fr) {
-      var tr = D[fr][lang];
-      if (tr) rev[tr] = fr;
-    });
-  }
-  buildReverse();
-  function translateString(s) {
-    if (!s || lang === 'fr') return s;
-    var trimmed = s.trim();
-    if (!trimmed) return s;
-    var hit = D[trimmed];
-    if (!hit) return s;
-    var out = hit[lang] || trimmed;
-    return s.replace(trimmed, out);
-  }
   function apply(root) {
     if (lang === 'fr') { document.documentElement.lang = 'fr'; return; }
     document.documentElement.lang = lang;
@@ -273,17 +255,15 @@
     list.forEach(function (node) {
       var v = node.nodeValue;
       var t = v.trim();
-      var hit = D[t] || (rev[t] ? D[rev[t]] : null);
-      var tr = hit ? (hit[lang] || t) : null;
+      var tr = D[t] && D[t][lang];
       if (tr && tr !== t) node.nodeValue = v.replace(t, tr);
-      else if (rev[t] && lang !== 'fr' && !D[t]) node.nodeValue = v.replace(t, rev[t]);
     });
     (root || document.body).querySelectorAll('[placeholder],[title]').forEach(function (el) {
       ['placeholder', 'title'].forEach(function (a) {
         var v = el.getAttribute(a); if (!v) return;
         var t = v.trim();
-        var hit = D[t]; if (!hit && rev[t]) hit = D[rev[t]];
-        if (hit) { var tr = hit[a === 'title' && a === 'title' ? lang : lang]; if (tr) el.setAttribute(a, v.replace(t, tr)); }
+        var tr = D[t] && D[t][lang];
+        if (tr && tr !== t) el.setAttribute(a, v.replace(t, tr));
       });
     });
   }
