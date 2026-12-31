@@ -51,7 +51,7 @@
   function fmtRate(amount, unit, d = 1) {
     if (amount == null) return '—';
     const digits = Math.abs(amount) >= 100 ? (d > 0 ? Math.min(d, 1) : 0) : (d > 0 ? Math.max(d, 1) : 0);
-    return fmt(amount, digits) + NBSP + unit;
+    return fmt(amount, digits) + NBSP + esc(unit);
   }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -122,10 +122,10 @@
       const frac = s.value / total;
       const len = Math.max(0.6, frac * C - gap);
       const dash = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
-      circles += `<circle class="donut-seg" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${sw}" ` +
+      circles += `<circle class="donut-seg" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${esc(s.color)}" stroke-width="${sw}" ` +
         `stroke-dasharray="0 ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" ` +
         `data-i="${i}" data-dash="${dash}" data-off="${(-off).toFixed(2)}" data-c="${C.toFixed(2)}" ` +
-        `style="color:${s.color};transition:none"><title>${esc(s.name)} : ${esc(s.legend || s.display || s.value)}</title></circle>`;
+        `style="color:${esc(s.color)};transition:none"><title>${esc(s.name)} : ${esc(s.legend || s.display || s.value)}</title></circle>`;
       off += frac * C;
     });
     const centerDisplay = center.display || '';
@@ -157,7 +157,7 @@
   function legendList(container, items) {
     container.innerHTML = items.map((it) =>
       `<div class="legend-item">` +
-      (it.icon ? icon(it.icon, 'legend-ico') : `<span class="legend-dot" style="background:${it.color};color:${it.color}"></span>`) +
+      (it.icon ? icon(it.icon, 'legend-ico') : `<span class="legend-dot" style="background:${esc(it.color)};color:${esc(it.color)}"></span>`) +
       `<span class="legend-name">${esc(it.name)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>` +
       `<span class="legend-val">${it.value || ''}${it.extra ? `<em>${it.extra}</em>` : ''}</span>` +
       `</div>`
@@ -173,7 +173,7 @@
       `<span class="bar-name">${esc(o.name)}${o.small ? `<small>${esc(o.small)}</small>` : ''}</span>` +
       `<span class="bar-val">${o.valueHtml || `<strong>${fmt(o.value, o.digits == null ? 0 : o.digits)}</strong>${o.unit ? ' ' + esc(o.unit) : ''}`}</span>` +
       `</div>` +
-      `<div class="bar-track"><span class="bar-fill" data-w="${w.toFixed(1)}%" style="--bar-color:${o.color || '#ff8a1f'}"></span></div>` +
+      `<div class="bar-track"><span class="bar-fill" data-w="${w.toFixed(1)}%" style="--bar-color:${esc(o.color || '#ff8a1f')}"></span></div>` +
       (o.sub ? `<div class="bar-sub">${o.sub}</div>` : '') +
       `</div>`;
   }
@@ -249,7 +249,7 @@
     const kpis = [
       {
         label: 'Production électrique', value: prod.val, unit: prod.unit, color: '#ff8a1f', glow: 'rgba(255,138,31,.25)', icon: ICO.bolt, meter: 100,
-        sub: `<strong>${E.sources.length} sources</strong> · ${S.generatorActive} générateurs actifs sur ${S.generatorCount}`
+        sub: `<strong>${esc(E.sources.length)} sources</strong> · ${esc(S.generatorActive)} générateurs actifs sur ${esc(S.generatorCount)}`
       },
       {
         label: 'Consommation de l\u2019usine', value: cons.val, unit: cons.unit, color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', icon: ICO.plug, meter: S.usagePct,
@@ -261,7 +261,7 @@
       },
       {
         label: 'Stockage sur batteries', value: fmt(S.batteryMWh / 1000, 2), unit: 'GWh', color: '#a78bfa', glow: 'rgba(167,139,250,.25)', icon: ICO.battery, meter: S.batteryChargePct,
-        sub: `<strong>${S.batteryCount} batteries</strong> · charge ${pct(S.batteryChargePct)}`
+        sub: `<strong>${esc(S.batteryCount)} batteries</strong> · charge ${pct(S.batteryChargePct)}`
       }
     ];
     $('#ov-kpis').innerHTML = kpis.map(kpiCard).join('');
@@ -292,10 +292,10 @@
     // Chiffres clés
     const stats = [
       { label: 'Machines de transformation', sub: 'en production', val: `${fmtInt(S.activeRecipeMachines)} <em>/ ${fmtInt(S.transformTotal)}</em>` },
-      { label: 'Ressources consommées', sub: 'débits suivis', val: `${S.resourcesConsumed} <em>ressources</em>` },
-      { label: 'Recettes actives', sub: 'lignes machine × recette', val: `${S.activeRecipeLines} <em>lignes</em>` },
+      { label: 'Ressources consommées', sub: 'débits suivis', val: `${esc(S.resourcesConsumed)} <em>ressources</em>` },
+      { label: 'Recettes actives', sub: 'lignes machine × recette', val: `${esc(S.activeRecipeLines)} <em>lignes</em>` },
       { label: 'Constructions cartographiées', sub: `${fmtInt(S.fixedBuildings)} fixes + ${fmtInt(S.lifts)} ascenseurs`, val: fmtInt(S.mapPoints) },
-      { label: 'Réseaux électriques', sub: 'circuits · câbles', val: `${S.circuits} <em>circuits</em> · ${fmtInt(S.wires)}` },
+      { label: 'Réseaux électriques', sub: 'circuits · câbles', val: `${esc(S.circuits)} <em>circuits</em> · ${fmtInt(S.wires)}` },
       { label: 'Déchets d\u2019uranium', sub: 'sous-produit des 90 centrales', val: '2 250 <em>u/min</em>' }
     ];
     $('#ov-factory-stats').innerHTML = stats.map((st) =>
@@ -306,16 +306,16 @@
     const cats = E.consumerCategories;
     $('#ov-cat-total').textContent = `${fmtGW(E.totalConsumptionMW, 2)} au total`;
     $('#ov-cat-bar').innerHTML = cats.map((c) =>
-      `<span class="stacked-seg" data-w="${Math.max(1.2, c.share).toFixed(1)}%" style="--seg-color:${c.color};background:${c.color}" title="${esc(c.label)} : ${fmtGW(c.totalMW)} (${pct(c.share)})"></span>`
+      `<span class="stacked-seg" data-w="${Math.max(1.2, c.share).toFixed(1)}%" style="--seg-color:${esc(c.color)};background:${esc(c.color)}" title="${esc(c.label)} : ${fmtGW(c.totalMW)} (${pct(c.share)})"></span>`
     ).join('');
     $('#ov-cat-legend').innerHTML = cats.map((c) => {
       const rows = E.consumers.filter((r) => r.category === c.key).slice(0, 3);
       const top = rows.map((r) => `<span>${esc(r.name)} <b>${fmt(r.totalInput / 1000, 2)} GW</b></span>`).join('');
-      return `<div class="cat-card" style="--cat-color:${c.color}">` +
-        `<div class="cat-card-head"><span class="dot" style="background:${c.color};box-shadow:0 0 8px -1px ${c.color}"></span>` +
+      return `<div class="cat-card" style="--cat-color:${esc(c.color)}">` +
+        `<div class="cat-card-head"><span class="dot" style="background:${esc(c.color)};box-shadow:0 0 8px -1px ${esc(c.color)}"></span>` +
         `<span class="name">${esc(c.label)}</span>` +
         `<span class="share">${pct(c.share, 1)}</span><span class="mw">${fmt(c.totalMW / 1000, 2)} GW</span></div>` +
-        `<div class="cat-card-sub">${c.active} / ${c.count} machines actives</div>` +
+        `<div class="cat-card-sub">${esc(c.active)} / ${esc(c.count)} machines actives</div>` +
         `<div class="cat-card-top">${top}</div></div>`;
     }).join('');
 
@@ -535,7 +535,7 @@
     const kpis = [
       {
         label: 'Output total', value: prod.val, unit: prod.unit, color: '#ff8a1f', icon: ICO.bolt, meter: 100,
-        sub: `<strong>${S.generatorActive}</strong> générateurs actifs sur ${S.generatorCount} · ${E.sources.filter((s) => s.totalOutput > 0).length} sources`
+        sub: `<strong>${esc(S.generatorActive)}</strong> générateurs actifs sur ${esc(S.generatorCount)} · ${E.sources.filter((s) => s.totalOutput > 0).length} sources`
       },
       {
         label: 'Input actuel', value: cons.val, unit: cons.unit, color: '#3fb8ff', icon: ICO.plug, meter: E.usagePct,
@@ -555,7 +555,7 @@
       },
       {
         label: 'Stockage batteries', value: fmt(E.battery.storedMWh / 1000, 2), unit: 'GWh', color: '#a78bfa', icon: ICO.battery, meter: E.battery.chargePct,
-        sub: `${E.battery.count} × 100 MWh · charge ${pct(E.battery.chargePct)}`
+        sub: `${esc(E.battery.count)} × 100 MWh · charge ${pct(E.battery.chargePct)}`
       }
     ];
     $('#pw-kpis').innerHTML = kpis.map(kpiCard).join('');
@@ -597,10 +597,10 @@
       `<div class="peak-sub">Min <b>${fmtGW(minP, 2)}</b> · Max <b>${fmtGW(maxP, 2)}</b> · ${pct(maxUsageV, 1)} de l\u2019output${remainingMax >= 0 ? ` · marge restante <b>${fmtGW(remainingMax, 2)}</b>` : ` · <b>dépasse l\u2019output de ${fmtGW(-remainingMax, 2)}</b>`}</div>` +
       `</div>`;
     $('#pw-network-stats').innerHTML =
-      `<div class="mini-stat"><span class="mini-val">${E.circuits}</span><span class="mini-lab">circuits</span></div>` +
+      `<div class="mini-stat"><span class="mini-val">${esc(E.circuits)}</span><span class="mini-lab">circuits</span></div>` +
       `<div class="mini-stat"><span class="mini-val">${fmtInt(E.wires)}</span><span class="mini-lab">câbles</span></div>` +
-      `<div class="mini-stat"><span class="mini-val">${E.battery.count}</span><span class="mini-lab">batteries</span></div>` +
-      `<div class="mini-stat"><span class="mini-val">${S.generatorActive}<small>/${S.generatorCount}</small></span><span class="mini-lab">gén. actifs</span></div>`;
+      `<div class="mini-stat"><span class="mini-val">${esc(E.battery.count)}</span><span class="mini-lab">batteries</span></div>` +
+      `<div class="mini-stat"><span class="mini-val">${esc(S.generatorActive)}<small>/${esc(S.generatorCount)}</small></span><span class="mini-lab">gén. actifs</span></div>`;
 
     // Catégories
     const cats = E.consumerCategories;
@@ -650,19 +650,19 @@
       items.push({
         color: '#ff6b6b',
         title: `Accélérateurs de particules : ${fmtGW(accel.totalInputMin, 1)} à ${fmtGW(accel.totalInputMax, 1)} au pic`,
-        text: `${accel.count} accélérateurs (dont ${accel.variableCount} avec recette configurée) ne consomment que ${fmt(accel.totalInput, 1)} MW actuellement car aucun n\u2019est en production. Au maximum, ils pèseraient ${fmtGW(accel.totalInputMax, 2)}, soit ${pct(shareMax, 1)} de l\u2019output.`
+        text: `${esc(accel.count)} accélérateurs (dont ${esc(accel.variableCount)} avec recette configurée) ne consomment que ${fmt(accel.totalInput, 1)} MW actuellement car aucun n\u2019est en production. Au maximum, ils pèseraient ${fmtGW(accel.totalInputMax, 2)}, soit ${pct(shareMax, 1)} de l\u2019output.`
       });
     }
     items.push({
       color: remaining >= 0 ? '#ffb347' : '#ff6b6b',
       title: `Si tout le parc tournait : ${fmtGW(minP, 1)} à ${fmtGW(maxP, 1)}`,
-      text: `Soit ${pct(E.totalProductionMW ? minP / E.totalProductionMW * 100 : 0, 1)} à ${pct(maxUsage, 1)} de l\u2019output, ${remaining >= 0 ? `avec une marge restante de ${fmtGW(remaining, 1)} dans le pire cas` : `soit un déficit de ${fmtGW(-remaining, 1)} si tout le parc tourne au pic`}. Les machines à puissance variable (${E.variableCount || 0} machines) pèsent ${fmtGW(E.variableInputMinMW || 0, 1)} à ${fmtGW(E.variableInputMaxMW || 0, 1)}.`
+      text: `Soit ${pct(E.totalProductionMW ? minP / E.totalProductionMW * 100 : 0, 1)} à ${pct(maxUsage, 1)} de l\u2019output, ${remaining >= 0 ? `avec une marge restante de ${fmtGW(remaining, 1)} dans le pire cas` : `soit un déficit de ${fmtGW(-remaining, 1)} si tout le parc tourne au pic`}. Les machines à puissance variable (${esc(E.variableCount || 0)} machines) pèsent ${fmtGW(E.variableInputMinMW || 0, 1)} à ${fmtGW(E.variableInputMaxMW || 0, 1)}.`
     });
-    if (nuclear) items.push({ color: '#ffd166', title: `${pct(nuclear.share, 1)} de l\u2019électricité vient du nucléaire`, text: `${nuclear.active} centrales actives sur ${nuclear.count}, chacune à ${fmt(nuclear.avgOutputActive, 0)} MW (potentiel ×2,5). Les ${nuclear.count - nuclear.active} autres ne produisent pas.` });
-    if (fuel) items.push({ color: '#3fb8ff', title: `${fuel.count} générateurs à carburant tournent à plein`, text: `${fmtGW(fuel.totalOutput, 1)} de sortie, soit ${fmt(fuel.avgOutputAll, 0)} MW par machine. Ils consomment 1 600 m³/min de carburant, exactement la production des raffineries.` });
-    if (mfr) items.push({ color: '#ff9f1c', title: `Les fabricants sont le 1ᵉʳ poste de consommation actuel`, text: `${mfr.count} machines (dont ${mfr.active} actives) totalisent ${fmtGW(mfr.totalInput, 2)}, soit ${pct(mfr.totalInput / E.totalConsumptionMW * 100, 1)} de l\u2019input. Si tout le parc tournait : ${fmtGW(mfr.totalInputMax, 1)}.` });
-    if (water) items.push({ color: '#38bdf8', title: `Les pompes à eau pèsent ${pct(water.totalInput / E.totalConsumptionMW * 100, 1)} de la consommation`, text: `${water.active} pompes actives sur ${water.count} pour ${fmtGW(water.totalInput, 2)} — principalement l\u2019eau de refroidissement des centrales.` });
-    if (converter) items.push({ color: '#ff4d8d', title: `Convertisseurs : ${fmtGW(converter.totalInput, 2)} aujourd\u2019hui, jusqu\u2019à ${fmtGW(converter.totalInputMax, 1)} au pic`, text: `Sur ${converter.count} convertisseurs, ${converter.active} sont en production. Leur plage de fonctionnement au réglage actuel va de ${fmtGW(converter.totalInputMin, 2)} à ${fmtGW(converter.totalInputMax, 2)}.` });
+    if (nuclear) items.push({ color: '#ffd166', title: `${pct(nuclear.share, 1)} de l\u2019électricité vient du nucléaire`, text: `${esc(nuclear.active)} centrales actives sur ${esc(nuclear.count)}, chacune à ${fmt(nuclear.avgOutputActive, 0)} MW (potentiel ×2,5). Les ${nuclear.count - nuclear.active} autres ne produisent pas.` });
+    if (fuel) items.push({ color: '#3fb8ff', title: `${esc(fuel.count)} générateurs à carburant tournent à plein`, text: `${fmtGW(fuel.totalOutput, 1)} de sortie, soit ${fmt(fuel.avgOutputAll, 0)} MW par machine. Ils consomment 1 600 m³/min de carburant, exactement la production des raffineries.` });
+    if (mfr) items.push({ color: '#ff9f1c', title: `Les fabricants sont le 1ᵉʳ poste de consommation actuel`, text: `${esc(mfr.count)} machines (dont ${esc(mfr.active)} actives) totalisent ${fmtGW(mfr.totalInput, 2)}, soit ${pct(mfr.totalInput / E.totalConsumptionMW * 100, 1)} de l\u2019input. Si tout le parc tournait : ${fmtGW(mfr.totalInputMax, 1)}.` });
+    if (water) items.push({ color: '#38bdf8', title: `Les pompes à eau pèsent ${pct(water.totalInput / E.totalConsumptionMW * 100, 1)} de la consommation`, text: `${esc(water.active)} pompes actives sur ${esc(water.count)} pour ${fmtGW(water.totalInput, 2)} — principalement l\u2019eau de refroidissement des centrales.` });
+    if (converter) items.push({ color: '#ff4d8d', title: `Convertisseurs : ${fmtGW(converter.totalInput, 2)} aujourd\u2019hui, jusqu\u2019à ${fmtGW(converter.totalInputMax, 1)} au pic`, text: `Sur ${esc(converter.count)} convertisseurs, ${esc(converter.active)} sont en production. Leur plage de fonctionnement au réglage actuel va de ${fmtGW(converter.totalInputMin, 2)} à ${fmtGW(converter.totalInputMax, 2)}.` });
     el.innerHTML = items.map((it) =>
       `<div class="insight"><span class="insight-bar" style="background:${it.color}"></span><div><div class="insight-title">${it.title}</div><div class="insight-text">${it.text}</div></div></div>`
     ).join('');
@@ -734,7 +734,7 @@
         : '<span class="cell-dim">—</span>';
       return `<tr class="${r.variable ? 'row-variable' : ''}">` +
         `<td><div class="cell-main">${icon(r.icon)}<div><span class="cell-name">${esc(r.name)}${r.variable ? '<span class="var-badge" title="Puissance variable : la consommation oscille entre un minimum et un maximum pendant le cycle">min–max</span>' : ''}</span><span class="cell-sub">${esc(r.cls)}</span></div></div></td>` +
-        `<td><span class="cat-badge" style="--badge-color:${color}">${esc(r.categoryLabel)}</span></td>` +
+        `<td><span class="cat-badge" style="--badge-color:${esc(color)}">${esc(r.categoryLabel)}</span></td>` +
         `<td class="num">${fmtInt(r.count)}</td>` +
         `<td class="num">${fmtInt(r.active)}<span class="cell-num-sub">${pct(r.count ? r.active / r.count * 100 : 0, 0)}</span></td>` +
         `<td class="num">${inputRangeMachineCell(r)}</td>` +
@@ -857,7 +857,7 @@
       },
       {
         label: 'Machines de recette actives', value: `${fmtInt(K.activeRecipeMachines)}`, unit: `/ ${fmtInt(K.transformMachineTotal)}`, color: '#a78bfa', icon: ICO.gear, meter: K.activeRecipeMachines / K.transformMachineTotal * 100,
-        sub: `<strong>${K.distinctRecipes} recettes</strong> distinctes · ${K.activeRecipeLines} lignes machine × recette`
+        sub: `<strong>${esc(K.distinctRecipes)} recettes</strong> distinctes · ${esc(K.activeRecipeLines)} lignes machine × recette`
       }
     ];
     $('#rs-kpis').innerHTML = kpis.map(kpiCard).join('');
@@ -878,7 +878,7 @@
       if (g.waterPerMin > 0) chips.push(`<span class="gen-chip gen-water">${icon(waterIcon, '')}<span>Eau</span><b>${fmt(g.waterPerMin, 0)}</b><span>m³/min</span></span>`);
       if (g.byproductKey && g.byproductPerMin > 0) chips.push(`<span class="gen-chip gen-by">${icon(g.byproductIcon, '')}<span>${esc(g.byproductName)}</span><b>${fmt(g.byproductPerMin, 0)}</b><span>${esc(g.byproductUnit)}</span></span>`);
       return `<div class="gen-fuel-item"><div class="gen-head">${icon(g.generatorIcon)}` +
-        `<div class="gen-title">${esc(g.generatorName)}<small>${g.count} actifs · ${fmt(GWorMW(g.outputMW), 2)} ${Math.abs(g.outputMW) >= 1000 ? 'GW' : 'MW'}</small></div>` +
+        `<div class="gen-title">${esc(g.generatorName)}<small>${esc(g.count)} actifs · ${fmt(GWorMW(g.outputMW), 2)} ${Math.abs(g.outputMW) >= 1000 ? 'GW' : 'MW'}</small></div>` +
         `<span class="gen-power">${fmt(g.outputMW, 0)} MW</span></div><div class="gen-rows">${chips.join('')}</div></div>`;
     }).join('');
 
@@ -999,8 +999,8 @@
       return `<tr>` +
         `<td><div class="cell-main">${icon(recIcon)}<div><span class="cell-name">${esc(r.recipeName)}</span><span class="cell-sub">${esc(r.recipeKey)}</span></div></div></td>` +
         `<td><div class="cell-main">${icon(r.machineIcon)}<div><span class="cell-name">${esc(r.machineName)}</span></div></div></td>` +
-        `<td class="num">${r.count}</td>` +
-        `<td class="num"><span class="cell-num-main">${fmt(r.cyclesPerMin, 1)}</span><span class="cell-num-sub">horloge moy. ×${fmt(r.avgPotential, 2)}${r.boostCount ? ` · ${r.boostCount} boostés` : ''}</span></td>` +
+        `<td class="num">${esc(r.count)}</td>` +
+        `<td class="num"><span class="cell-num-main">${fmt(r.cyclesPerMin, 1)}</span><span class="cell-num-sub">horloge moy. ×${fmt(r.avgPotential, 2)}${r.boostCount ? ` · ${esc(r.boostCount)} boostés` : ''}</span></td>` +
         `<td>${io(r.inputs)}</td>` +
         `<td>${io(r.outputs)}</td>` +
         `</tr>`;
@@ -2282,13 +2282,13 @@
       const js = await res.json();
       if (!js || !js.ok) throw new Error('réponse invalide');
       if (js.public || importState.server === 'public') {
-        host.innerHTML = `<p class="muted">Partie affichée : <strong>${esc(js.follow || '—')}</strong> · sauvegarde la plus récente : ${esc(js.latest || '—')}${js.latestDate ? ` du ${formatDate(js.latestDate)}` : ''}. Le dashboard se met à jour tout seul quand une nouvelle sauvegarde apparaît.</p>`;
+        host.innerHTML = `<p class="muted">Partie affichée : <strong>${esc(js.follow || '—')}</strong> · sauvegarde la plus récente : ${esc(js.latest || '—')}${js.latestDate ? ` du ${esc(formatDate(js.latestDate))}` : ''}. Le dashboard se met à jour tout seul quand une nouvelle sauvegarde apparaît.</p>`;
         return;
       }
       const cnt = $('#sessions-count');
       if (cnt) cnt.textContent = `${js.sessions.length} parties`;
       host.innerHTML = `<p class="muted">Dossier : <code>${esc(js.savesDir || '')}</code>. « Suivre » affiche la sauvegarde la plus récente de la partie et l'actualise à chaque nouvelle sauvegarde.</p>` +
-        js.sessions.map((g) => `<div class="session-row${g.session === js.follow ? ' is-followed' : ''}"><div class="session-body"><strong>${esc(g.session)}</strong><span>${fmtInt(g.count)} sauvegarde${g.count > 1 ? 's' : ''} · plus récente : ${esc(g.latest)} (${formatDate(g.latestDate)})</span></div>` +
+        js.sessions.map((g) => `<div class="session-row${g.session === js.follow ? ' is-followed' : ''}"><div class="session-body"><strong>${esc(g.session)}</strong><span>${fmtInt(g.count)} sauvegarde${g.count > 1 ? 's' : ''} · plus récente : ${esc(g.latest)} (${esc(formatDate(g.latestDate))})</span></div>` +
           `<button class="btn btn-sm ${g.session === js.follow ? '' : 'btn-primary'}" data-session="${esc(g.session)}" type="button">${g.session === js.follow ? 'Suivie' : 'Suivre'}</button></div>`).join('') +
         (js.sessions.some((g) => g.session === js.follow) ? '' : '<p class="muted">Aucune partie suivie pour l\u2019instant.</p>');
       $$('[data-session]', host).forEach((b) => b.addEventListener('click', async () => {
@@ -2391,8 +2391,9 @@
       $('#share-create').addEventListener('click', () => shareAction('create'));
       $('#share-revoke').addEventListener('click', () => shareAction('revoke'));
       $('#panel-join').addEventListener('click', joinPanel);
-      $('#share-remote-box').hidden = !authState.local;
-      if (authState.local && $('#remote-preview')) {
+      const canReceive = authState.local && canAccounts;
+      $('#share-remote-box').hidden = !canReceive;
+      if (canReceive && $('#remote-preview')) {
         $('#remote-preview').addEventListener('click', remotePreview);
         $('#remote-confirm-yes').addEventListener('click', remoteConnect);
         $('#remote-confirm-no').addEventListener('click', () => { $('#remote-confirm').hidden = true; });
@@ -2434,7 +2435,7 @@
         $('#share-owner-url').textContent = 'Les autres utilisateurs saisissent le code sur la page « Partage » de leur compte.';
       }
     } catch (_) { $('#share-owner-code').innerHTML = '<span class="muted">Partage indisponible.</span>'; }
-    if (authState.local) await refreshRemotes();
+    if (!$('#share-remote-box').hidden) await refreshRemotes();
   }
   async function joinPanel() {
     const st = $('#panel-status'); st.hidden = true;
@@ -2461,7 +2462,7 @@
     try {
       const j = await (await fetch('/api/remotes', { cache: 'no-store' })).json();
       const list = j.remotes || [];
-      host.innerHTML = list.map((r) => `<div class="account-row${r.follow ? ' is-followed' : ''}"><div class="account-info"><strong>${esc(r.owner || r.url)}</strong><span>${esc(r.url)} · ${r.savesCount || 0} sauvegarde${(r.savesCount || 0) > 1 ? 's' : ''} · dernière : ${esc(r.latest || '—')}${r.lastSync ? ' · synchro ' + formatDate(r.lastSync) : ''}</span>${r.follow ? '<span class="ok">Affiché sur ce dashboard, actualisé à chaque nouvelle sauvegarde</span>' : ''}</div><div class="account-btns">${r.follow ? '' : `<button class="link-btn" type="button" data-rem-follow="${esc(r.id)}">Suivre</button>`}<button class="link-btn" type="button" data-rem-del="${esc(r.id)}">Retirer</button></div></div>`).join('') || '<p class="muted an-small">Aucun dashboard distant relié.</p>';
+      host.innerHTML = list.map((r) => `<div class="account-row${r.follow ? ' is-followed' : ''}"><div class="account-info"><strong>${esc(r.owner || r.url)}</strong><span>${esc(r.url)} · ${esc(r.savesCount || 0)} sauvegarde${(r.savesCount || 0) > 1 ? 's' : ''} · dernière : ${esc(r.latest || '—')}${r.lastSync ? ' · synchro ' + esc(formatDate(r.lastSync)) : ''}</span>${r.follow ? '<span class="ok">Affiché sur ce dashboard, actualisé à chaque nouvelle sauvegarde</span>' : ''}</div><div class="account-btns">${r.follow ? '' : `<button class="link-btn" type="button" data-rem-follow="${esc(r.id)}">Suivre</button>`}<button class="link-btn" type="button" data-rem-del="${esc(r.id)}">Retirer</button></div></div>`).join('') || '<p class="muted an-small">Aucun dashboard distant relié.</p>';
       $$('[data-rem-follow]', host).forEach((b) => b.addEventListener('click', async () => { await fetch('/api/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.getAttribute('data-rem-follow'), action: 'follow' }) }); location.reload(); }));
       $$('[data-rem-del]', host).forEach((b) => b.addEventListener('click', async () => { await fetch('/api/remotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.getAttribute('data-rem-del'), action: 'remove' }) }); await refreshRemotes(); }));
     } catch (_) { host.innerHTML = ''; }
@@ -2476,7 +2477,7 @@
       const r = await fetch('/api/remote/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Code refusé.');
-      $('#remote-confirm-text').innerHTML = `Le dashboard de <strong>${esc(j.owner || 'cet utilisateur')}</strong> propose <strong>${j.saves} sauvegarde(s)</strong> (dernière : ${esc(j.latest || '—')}).<br>Voulez-vous recevoir ses sauvegardes ? Elles s'afficheront ici et chaque nouvelle sauvegarde arrivera automatiquement.`;
+      $('#remote-confirm-text').innerHTML = `Le dashboard de <strong>${esc(j.owner || 'cet utilisateur')}</strong> propose <strong>${esc(j.saves)} sauvegarde(s)</strong> (dernière : ${esc(j.latest || '—')}).<br>Voulez-vous recevoir ses sauvegardes ? Elles s'afficheront ici et chaque nouvelle sauvegarde arrivera automatiquement.`;
       $('#remote-confirm').hidden = false;
     } catch (e) {
       st.hidden = false; st.className = 'import-status import-status-error'; st.textContent = e.message;
@@ -2551,6 +2552,8 @@
     const poll = async () => {
       try {
         const r = await fetch('/api/state', { cache: 'no-store' });
+        // session expirée : index.html affiche la connexion et ne recharge pas app.js, donc pas de boucle
+        if (r.status === 401) { location.reload(); return; }
         const j = await r.json();
         if (!j || !j.ok) return;
         if (generation == null) generation = j.generation;

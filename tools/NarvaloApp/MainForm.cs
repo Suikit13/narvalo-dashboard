@@ -47,7 +47,9 @@ public sealed class MainForm : Form
             _web.CoreWebView2.Settings.IsStatusBarEnabled = false;
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.NewWindowRequested += (s, e) => { e.Handled = true; };
-            _web.Source = new Uri($"http://localhost:{_port}/");
+            string origin = $"http://localhost:{_port}/";
+            _web.CoreWebView2.NavigationStarting += (s, e) => { if (!e.Uri.StartsWith(origin, StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
+            _web.Source = new Uri(origin);
             _web.Visible = true;
             _loading.Visible = false;
         }

@@ -52,7 +52,9 @@ orange selected).
 - **Sign up / log in** on the public URL or in the Windows app (local access now also requires login).
 - **Application administrator**: all panels, **Accounts** panel (create/edit/delete accounts, assign
   allowed panels, promote to application administrator), import/change saves locally, site management.
+  Receiving a remote dashboard is also reserved to them, on the host machine.
   The **first account created on a fresh install automatically becomes application administrator**.
+  It must be created on the host machine: sign-up from the public URL is refused until then.
 - **Normal account**: only its assigned panels (default: all standard panels).
 - **Panel administrator**: a normal account that generates a share code in **Sharing** becomes
   administrator of its own panel (list of members, remove members) — it is **not** an application
@@ -60,10 +62,22 @@ orange selected).
 - **Panel user**: a normal account that joins a panel with a received code becomes a user of that
   panel.
 - **Remote dashboard sharing**: another local dashboard (address + code) receives **all saves** of the
-  owner's followed session (metadata + latest save immediately, older saves on demand for compare),
-  checks every 10 s for a new save, downloads it and switches to it automatically.
+  owner's followed session (metadata + latest save immediately, older saves on demand for compare; the 20 most recently received are kept on disk),
+  checks every 10 s for a new save, downloads it and switches to it automatically. Removing a remote
+  dashboard also deletes the data received from it.
+- **Public address:** generating a code opens the tunnel, which is only published after checking that it
+  reaches this server. It closes when the last code is revoked and when the server stops, even if its
+  window is closed. The address
+  is not kept across restarts: generate a new code to share again.
+- From the public URL, **Compare** only offers saves of the session currently displayed.
 - Passwords are stored salted and hashed (PBKDF2) in `data/accounts.json` (not versioned). Sessions are
-  HttpOnly cookies (7 days), kept in server memory (restart logs everyone out).
+  HttpOnly cookies (7 days), kept in server memory (restart logs everyone out). Changing a password closes
+  the account's other sessions. Repeated wrong passwords from the public URL are delayed (up to 5 min).
+- Only `index.html` and `assets/` are served, locally as well. Saves are analysed one at a time: a
+  request arriving during another analysis is asked to retry.
+- **Remote data limits:** 2,000 saves, 200 MB and 5 minutes per save; redirects and system proxies are
+  not used.
+- **Limit:** the downloaded Tunnelmole client is not checked against a publisher hash.
 - **Limit:** panel permissions restrict the interface and compare API; once logged in, the active
   save data remains downloadable in the browser.
 

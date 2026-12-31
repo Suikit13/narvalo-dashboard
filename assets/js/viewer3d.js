@@ -34,7 +34,7 @@ window.Factory3D = (function () {
     return n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: dd });
   }
   function fmtRate(v, unit) {
-    return `${fmt(v, v >= 100 ? 0 : 1)} ${unit || 'u/min'}`;
+    return `${fmt(v, v >= 100 ? 0 : 1)} ${esc(unit || 'u/min')}`;
   }
   function iconImg(file, cls) {
     if (!file) return `<span class="ico ico-empty ${cls || ''}"></span>`;

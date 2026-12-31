@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
 namespace NarvaloApp;
@@ -53,14 +54,22 @@ internal static class Program
         }
     }
 
-    static bool PortFree(int port)
+    // La fenêtre ouvre http://localhost, qui peut désigner 127.0.0.1 ou ::1 : le port doit être libre sur les deux.
+    // La liste des écoutes couvre aussi 0.0.0.0 et [::], que Windows laisse coexister avec une adresse précise.
+    static bool PortFree(int port) =>
+        !IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == port)
+        && CanBind(IPAddress.Loopback, port) && (!Socket.OSSupportsIPv6 || CanBind(IPAddress.IPv6Loopback, port));
+
+    static bool CanBind(IPAddress address, int port)
     {
         try
         {
-            var l = new TcpListener(IPAddress.Loopback, port);
+            var l = new TcpListener(address, port) { ExclusiveAddressUse = true };
             l.Start(); l.Stop();
             return true;
         }
+        catch (SocketException e) when (address.AddressFamily == AddressFamily.InterNetworkV6
+            && e.SocketErrorCode is SocketError.AddressFamilyNotSupported or SocketError.AddressNotAvailable) { return true; }
         catch { return false; }
     }
 

@@ -35,11 +35,12 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
 import urllib.request
 import webbrowser
 from datetime import datetime
 from pathlib import Path
+
+from server import kill_with_parent
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -55,7 +56,11 @@ DATA_DIR = ROOT / "data"
 URL_FILE = DATA_DIR / "public_url.txt"
 SHARE_LOG = DATA_DIR / "share.log"
 SERVER_LOG = DATA_DIR / "server_auto.log"
-URL_RE = re.compile(r"https://[a-zA-Z0-9][a-zA-Z0-9.-]*\.(?:tunnelmole\.net|lhr\.life|trycloudflare\.com)")
+KNOWN_HOSTS = DATA_DIR / "known_hosts"
+URL_RE = {
+    "tunnelmole": re.compile(r"https://[a-zA-Z0-9][a-zA-Z0-9.-]*\.tunnelmole\.net"),
+    "localhostrun": re.compile(r"https://[a-zA-Z0-9][a-zA-Z0-9.-]*\.lhr\.life"),
+}
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
@@ -107,12 +112,22 @@ def ensure_local_server(port: int) -> tuple[bool, subprocess.Popen | None]:
     return False, proc
 
 
+def stop_server(proc: subprocess.Popen):
+    """Arrête le serveur local et le tunnel qu'il a pu lancer pour un code de partage."""
+    if os.name == "nt":
+        # terminate() laisserait tourner tmole.exe, processus enfant du serveur
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+    else:
+        proc.terminate()
+
+
 def ensure_tmole() -> Path | None:
     if TMOLE.exists() and TMOLE.stat().st_size > 1_000_000:
         return TMOLE
     TOOLS_DIR.mkdir(exist_ok=True)
     log("Tunnelmole introuvable : téléchargement depuis tunnelmole.com (environ 39 Mo)…")
     tmp = TMOLE.with_suffix(".download.exe")
+    # shortcut: aucune empreinte vérifiée, à épingler dès que l'éditeur en publie une pour une version fixe
     try:
         req = urllib.request.Request(TMOLE_URL, headers={"User-Agent": "SatisfactoryDashboard/1.0"})
         with urllib.request.urlopen(req, timeout=180) as r, tmp.open("wb") as f:
@@ -129,6 +144,8 @@ def ensure_tmole() -> Path | None:
                     last = done
                     if total:
                         log(f"  téléchargement tmole : {done * 100 // total} %")
+        if total and done != total:
+            raise OSError("téléchargement incomplet")
         os.replace(tmp, TMOLE)
         log("tmole.exe téléchargé.")
         return TMOLE
@@ -149,19 +166,13 @@ def find_ssh() -> str | None:
     return str(cand) if cand.exists() else None
 
 
-def public_check(public_url: str) -> bool:
-    """Vérifie que l'URL publique répond ET que le serveur la traite en lecture seule."""
+def public_check(public_url: str, instance: str | None) -> bool:
+    """Vérifie que l'URL publique mène à notre serveur ET qu'il la traite en lecture seule."""
     try:
-        req = urllib.request.Request(public_url.rstrip("/") + "/api/saves", headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(public_url.rstrip("/") + "/api/health", headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read().decode("utf-8"))
-        return bool(isinstance(data, dict) and data.get("ok") and data.get("public") is True and data.get("saves") == [])
-    except urllib.error.HTTPError as exc:
-        try:
-            data = json.loads(exc.read().decode("utf-8"))
-            return bool(isinstance(data, dict) and data.get("public") is True)
-        except Exception:
-            return False
+            data = json.loads(r.read(64 * 1024).decode("utf-8"))
+        return bool(instance and data.get("public") is True and data.get("instance") == instance)
     except Exception:
         return False
 
@@ -179,8 +190,9 @@ def tunnel_command(provider: str, port: int):
             return None
         return [
             ssh, "-T",
-            "-o", "StrictHostKeyChecking=no",
-            "-o", f"UserKnownHostsFile={'NUL' if os.name == 'nt' else '/dev/null'}",
+            # clé retenue à la première connexion, puis refusée si elle change
+            "-o", "StrictHostKeyChecking=accept-new",
+            "-o", f'UserKnownHostsFile="{KNOWN_HOSTS.as_posix()}"',
             "-o", "ServerAliveInterval=30",
             "-o", "ServerAliveCountMax=3",
             "-o", "ExitOnForwardFailure=yes",
@@ -209,6 +221,7 @@ def attempt_provider(provider: str, port: int, wait_url: float, check_timeout: f
     except Exception as exc:
         log(f"  Impossible de lancer {label} : {exc}")
         return None
+    kill_with_parent(proc)
 
     found = {"url": None}
     lines: list[str] = []
@@ -229,7 +242,7 @@ def attempt_provider(provider: str, port: int, wait_url: float, check_timeout: f
                     except Exception:
                         pass
                 if found["url"] is None:
-                    m = URL_RE.search(raw)
+                    m = URL_RE[provider].search(raw)
                     if m:
                         found["url"] = m.group(0)
         except Exception:
@@ -245,11 +258,12 @@ def attempt_provider(provider: str, port: int, wait_url: float, check_timeout: f
     ok = False
     if url:
         log(f"  URL obtenue : {url} — vérification de l'accès public…")
+        instance = (local_health(port) or {}).get("instance")
         end = time.time() + check_timeout
         while time.time() < end:
             if proc.poll() is not None:
                 break
-            if public_check(url):
+            if public_check(url, instance):
                 ok = True
                 break
             time.sleep(1.5)
@@ -299,7 +313,7 @@ def main(argv=None):
     if not providers:
         log("Aucun fournisseur de tunnel disponible.")
         if started_server and server_proc is not None:
-            server_proc.terminate()
+            stop_server(server_proc)
         return 1
 
     active = None
@@ -356,7 +370,7 @@ def main(argv=None):
         log("Tunnel fermé : l'URL publique n'est plus active.")
 
     if started_server and server_proc is not None and server_proc.poll() is None:
-        server_proc.terminate()
+        stop_server(server_proc)
     return code
 
 

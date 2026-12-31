@@ -42,7 +42,7 @@ window.Analysis = (function () {
     if (a >= 1000) return [fmt(n / 1000, 2), 'GW'];
     return [fmt(n, 1), 'MW'];
   }
-  function fmtRate(v, unit) { return `${fmt(v, Math.abs(v) >= 100 ? 0 : 1)} ${unit || 'u/min'}`; }
+  function fmtRate(v, unit) { return `${fmt(v, Math.abs(v) >= 100 ? 0 : 1)} ${esc(unit || 'u/min')}`; }
   function fmtDur(sec) {
     if (sec == null) return '—';
     if (sec < 3600) return `${fmt(sec / 60, 0)} min`;
@@ -122,7 +122,7 @@ window.Analysis = (function () {
           if (supply < need * 0.95 && (worst == null || (need ? supply / need : 0) < worst.ratio)) worst = { item: itemOf(i), supply, need, ratio: need ? supply / need : 0 };
         }
         // un approvisionnement venant d'un conteneur, d'une gare ou d'une station n'est pas mesurable : pas d'alerte
-        if (worst && !externalIn) push(nd.info, 'starved', info, 0, { detail: `${fmtRate(worst.supply, worst.item.u)} sur ${fmtRate(worst.need, worst.item.u)} de ${esc(worst.item.n)}` });
+        if (worst && !externalIn) push(nd.info, 'starved', info, 0, { detail: `${fmtRate(worst.supply, worst.item.u)} sur ${fmtRate(worst.need, worst.item.u)} de ${worst.item.n}` });
       }
       // débouchés : demande des machines aval ; un stockage en aval absorbe la production
       if (io(info) && p[2] > 0 && p[3] > 0 && !(p[2] > p[3])) {
@@ -144,7 +144,7 @@ window.Analysis = (function () {
           if (demand >= rate * 0.95 || (generatorDown && fuelNames.has(itemOf(i).n))) soldOut += 1;
           if (demand < rate * 0.95 && (worst == null || (rate ? demand / rate : 0) < worst.ratio)) worst = { item: itemOf(i), demand, rate, ratio: rate ? demand / rate : 0 };
         }
-        if (worst && !hasStorage && soldOut === 0) push(nd.info, dn && dn.terms.size ? 'oversupply' : 'noDest', info, 0, { detail: `${fmtRate(worst.demand, worst.item.u)} demandés sur ${fmtRate(worst.rate, worst.item.u)} de ${esc(worst.item.n)}` });
+        if (worst && !hasStorage && soldOut === 0) push(nd.info, dn && dn.terms.size ? 'oversupply' : 'noDest', info, 0, { detail: `${fmtRate(worst.demand, worst.item.u)} demandés sur ${fmtRate(worst.rate, worst.item.u)} de ${worst.item.n}` });
       }
     });
     // stockages sans emplacement libre
@@ -217,7 +217,7 @@ window.Analysis = (function () {
     $('#diag-circuits').innerHTML = diag.circuits.slice(0, 40).map((c) => {
       const st = c.prodMW > 0 && c.consMW > c.prodMW ? '<b class="ko">surcharge</b>' : c.prodMW > 0 ? '<b class="ok">ok</b>' : '<span class="muted">alimenté par liaison</span>';
       const [p, pu] = fmtMW(c.prodMW), [q, qu] = fmtMW(c.consMW);
-      return `<tr><td>Circuit ${c.id}</td><td class="num">${p} ${pu}</td><td class="num">${q} ${qu}</td><td class="num">${c.usage != null ? fmt(c.usage, 0) + ' %' : '—'}</td><td class="num">${fmtInt(c.gens)}</td><td class="num">${fmtInt(c.batt)}</td><td>${c.top.map((t) => `${esc(t.name)} <span class="muted">(${fmt(t.mw, 0)} MW)</span>`).join(' · ') || '—'}</td><td>${st}</td></tr>`;
+      return `<tr><td>Circuit ${esc(c.id)}</td><td class="num">${p} ${pu}</td><td class="num">${q} ${qu}</td><td class="num">${c.usage != null ? fmt(c.usage, 0) + ' %' : '—'}</td><td class="num">${fmtInt(c.gens)}</td><td class="num">${fmtInt(c.batt)}</td><td>${c.top.map((t) => `${esc(t.name)} <span class="muted">(${fmt(t.mw, 0)} MW)</span>`).join(' · ') || '—'}</td><td>${st}</td></tr>`;
     }).join('');
     $('#diag-note').innerHTML = `L'absence de puissance n'est pas enregistrée par la sauvegarde : une machine à l'arrêt peut être arrêtée faute d'entrée, sortie bloquée ou non alimentée. ` +
       `La production perdue est estimée à partir de la recette configurée et de la productivité mesurée sur les 5 dernières minutes. ${diag.peakUsage != null && diag.peakUsage > 100 ? `<b class="ko">Si tout le parc tournait en même temps, la demande (${fmt(diag.peakUsage, 0)} % de la production) dépasserait la production.</b>` : ''}`;
@@ -261,7 +261,7 @@ window.Analysis = (function () {
       return `<tr data-kind="${i.kind}"><td><span class="an-dot" style="background:${ISSUE[i.kind].color}"></span>${ISSUE[i.kind].label}${i.since != null ? `<div class="muted an-small">depuis ${fmtDur(i.since)}</div>` : ''}</td>` +
         `<td>${icon(i.info.icon, '', i.info.name)} ${esc(i.info.name)}</td><td>${esc(i.info.recipe || i.info.fuel || '—')}${i.info.fuelLeft != null ? `<div class="muted an-small">${fmt(i.info.fuelLeft, 0)} de carburant</div>` : ''}</td>` +
         `<td class="num">${i.info.prod != null ? fmt(i.info.prod, 0) + ' %' : '—'}</td>` +
-        `<td class="num">${i.detail ? esc(i.detail) : i.lost ? `−${fmtRate(i.lost.rate, i.lost.item.u)} ${esc(i.lost.item.n)}` : '—'}</td><td class="num">${pos ? `${pos[0]}, ${pos[1]}` : '—'}</td></tr>`;
+        `<td class="num">${i.detail ? esc(i.detail) : i.lost ? `−${fmtRate(i.lost.rate, i.lost.item.u)} ${esc(i.lost.item.n)}` : '—'}</td><td class="num">${pos ? `${esc(pos[0])}, ${esc(pos[1])}` : '—'}</td></tr>`;
     }).join('') || '<tr><td colspan="6" class="muted">Aucune machine dans cette catégorie.</td></tr>';
     const shown = $('#diag-note');
     if (total > rows.length) shown.innerHTML += ` <span class="muted">${fmtInt(total - rows.length)} autres machines non affichées (utilisez le filtre).</span>`;
@@ -384,7 +384,7 @@ window.Analysis = (function () {
       `<div class="flow-node-head">${icon(n.icon, '', n.name)}<div><strong>${esc(n.name)}</strong><span>${fmtRate(isRoot ? scale : n.need * scale, n.unit)}</span></div></div>` +
       (n.raw ? '<div class="flow-tag">brut · extraction</div>' : '') +
       (n.truncated ? '<div class="flow-tag">…</div>' : '') +
-      (n.sources.length ? `<ul class="flow-src">${n.sources.map((s) => `<li data-cls="${esc(s.machineCls)}" data-name="${esc(s.machineName)}" title="Voir ces machines sur la carte"><span class="flow-recipe">${esc(s.recipe)}</span><span class="muted">${esc(s.machine)} ×${s.count}</span><span class="num">${fmtRate(s.amount * scale, n.unit)}</span></li>`).join('')}</ul>` : '') +
+      (n.sources.length ? `<ul class="flow-src">${n.sources.map((s) => `<li data-cls="${esc(s.machineCls)}" data-name="${esc(s.machineName)}" title="Voir ces machines sur la carte"><span class="flow-recipe">${esc(s.recipe)}</span><span class="muted">${esc(s.machine)} ×${esc(s.count)}</span><span class="num">${fmtRate(s.amount * scale, n.unit)}</span></li>`).join('')}</ul>` : '') +
       '</div>';
     const totalConsumed = consumers.reduce((a, c) => a + c.inp.amount, 0);
     $('#flow-summary').innerHTML = [
@@ -394,7 +394,7 @@ window.Analysis = (function () {
       `<span class="chip">${consumers.length ? `solde net <b class="${scale - totalConsumed >= 0 ? 'ok' : 'ko'}">${fmtRate(scale - totalConsumed, root.unit)}</b></span>` : 'aucun consommateur recensé</span>'}`
     ].join('');
     $('#flow-graph').innerHTML = columns.map((col, i) => `<div class="flow-col"><div class="flow-col-label">${i === columns.length - 1 ? 'Produit' : i === 0 ? 'Matières premières' : `Étape ${columns.length - 1 - i}`}</div>${col.map((n) => mk(n, i === columns.length - 1)).join('')}</div>${i < columns.length - 1 ? '<div class="flow-arrow" aria-hidden="true">→</div>' : ''}`).join('') +
-      (consumers.length ? `<div class="flow-arrow" aria-hidden="true">→</div><div class="flow-col"><div class="flow-col-label">Consommateurs</div>${consumers.map((c) => `<div class="flow-node is-consumer" data-cls="${esc(c.r.machineCls)}" data-name="${esc(c.r.machineName)}" title="Voir ces machines sur la carte"><div class="flow-node-head"><span class="flow-recipe">${esc(c.r.recipeName)}</span><span class="muted">${esc(c.r.machineName)} ×${c.r.count}</span><span class="num">−${fmtRate(c.inp.amount, root.unit)}</span></div></div>`).join('')}</div>` : '');
+      (consumers.length ? `<div class="flow-arrow" aria-hidden="true">→</div><div class="flow-col"><div class="flow-col-label">Consommateurs</div>${consumers.map((c) => `<div class="flow-node is-consumer" data-cls="${esc(c.r.machineCls)}" data-name="${esc(c.r.machineName)}" title="Voir ces machines sur la carte"><div class="flow-node-head"><span class="flow-recipe">${esc(c.r.recipeName)}</span><span class="muted">${esc(c.r.machineName)} ×${esc(c.r.count)}</span><span class="num">−${fmtRate(c.inp.amount, root.unit)}</span></div></div>`).join('')}</div>` : '');
     $$('#flow-graph .flow-node[data-item]').forEach((el) => el.addEventListener('click', () => { flow.focus = el.getAttribute('data-item'); $('#flow-select').value = flow.focus; drawFlow(); }));
     $$('#flow-graph [data-cls]').forEach((el) => el.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -421,8 +421,8 @@ window.Analysis = (function () {
     $('#sim-sources').innerHTML = E.sources.map((s, i) => {
       const u = unitMW(s);
       return `<tr><td>${icon(s.icon)} ${esc(s.name)}</td><td class="num">${fmtInt(s.count)}</td><td class="num">${fmtInt(s.active)}</td><td class="num">${u ? fmt(u, 0) : '—'}</td>` +
-        `<td><div class="sim-slider"><input type="range" min="0" max="${s.count}" step="1" value="${sim.on[s.cls]}" data-on="${i}" aria-label="Générateurs actifs pour ${esc(s.name)}"><span data-onv="${i}">${sim.on[s.cls]}</span></div></td>` +
-        `<td class="num"><input type="number" class="sim-num" min="-${s.count}" max="500" step="1" value="${sim.extra[s.cls]}" data-extra="${i}" aria-label="Générateurs ajoutés"></td>` +
+        `<td><div class="sim-slider"><input type="range" min="0" max="${esc(s.count)}" step="1" value="${esc(sim.on[s.cls])}" data-on="${i}" aria-label="Générateurs actifs pour ${esc(s.name)}"><span data-onv="${i}">${esc(sim.on[s.cls])}</span></div></td>` +
+        `<td class="num"><input type="number" class="sim-num" min="-${esc(s.count)}" max="500" step="1" value="${sim.extra[s.cls]}" data-extra="${i}" aria-label="Générateurs ajoutés"></td>` +
         `<td class="num" data-prod="${i}"></td></tr>`;
     }).join('');
     $$('#sim-sources [data-on]').forEach((inp) => inp.addEventListener('input', () => {
@@ -603,10 +603,10 @@ window.Analysis = (function () {
     const line = (g, label) => { const x = lines.a[g] || { count: 0, length: 0 }, y = lines.b[g] || { count: 0, length: 0 }; return `<tr><td>${label}</td><td class="num">${fmtInt(x.count)}</td><td class="num">${fmtInt(y.count)}</td><td class="num">${fmtInt(x.length)} m</td><td class="num">${fmtInt(y.length)} m</td><td class="num">${delta(x.length, y.length, 'm')}</td></tr>`; };
     const layerRows = [['foundations', 'Fondations'], ['walls', 'Murs & toits'], ['power', 'Poteaux & interrupteurs'], ['logistics', 'Logistique'], ['transport', 'Transport']].map(([k, label]) => {
       const x = ly[k];
-      return `<tr><td>${label}</td><td class="num ok">+${fmtInt(x.added)}</td><td class="num ko">−${fmtInt(x.removed)}</td><td>${(x.rows || []).slice(0, 4).map((r) => `${esc(r.name)} <span class="muted">(+${r.added} / −${r.removed})</span>`).join(' · ') || '—'}</td><td>${(x.addedPts && x.addedPts.length) || (x.removedPts && x.removedPts.length) ? `<button class="link-btn" data-cmp-layer="${k}" type="button">Carte</button>` : ''}</td></tr>`;
+      return `<tr><td>${label}</td><td class="num ok">+${fmtInt(x.added)}</td><td class="num ko">−${fmtInt(x.removed)}</td><td>${(x.rows || []).slice(0, 4).map((r) => `${esc(r.name)} <span class="muted">(+${esc(r.added)} / −${esc(r.removed)})</span>`).join(' · ') || '—'}</td><td>${(x.addedPts && x.addedPts.length) || (x.removedPts && x.removedPts.length) ? `<button class="link-btn" data-cmp-layer="${k}" type="button">Carte</button>` : ''}</td></tr>`;
     }).join('');
-    const machineRow = (x, kind) => `<tr><td><b class="${kind === 'added' ? 'ok' : 'ko'}">${kind === 'added' ? '+' : '−'}</b></td><td>${esc(x.name)}</td><td>${esc(x.recipe || '—')}</td><td class="num">${x.x}, ${x.y}</td></tr>`;
-    const modRow = (x) => `<tr><td><span class="an-dot" style="background:#ffb347"></span></td><td>${esc(x.name)}</td><td>${x.changes.map((c) => `${esc(c[0])} : ${esc(c[1] === true ? 'actif' : c[1] === false ? 'arrêté' : c[1] ?? '—')} → ${esc(c[2] === true ? 'actif' : c[2] === false ? 'arrêté' : c[2] ?? '—')}`).join('<br>')}</td><td class="num">${x.x}, ${x.y}</td></tr>`;
+    const machineRow = (x, kind) => `<tr><td><b class="${kind === 'added' ? 'ok' : 'ko'}">${kind === 'added' ? '+' : '−'}</b></td><td>${esc(x.name)}</td><td>${esc(x.recipe || '—')}</td><td class="num">${esc(x.x)}, ${esc(x.y)}</td></tr>`;
+    const modRow = (x) => `<tr><td><span class="an-dot" style="background:#ffb347"></span></td><td>${esc(x.name)}</td><td>${x.changes.map((c) => `${esc(c[0])} : ${esc(c[1] === true ? 'actif' : c[1] === false ? 'arrêté' : c[1] ?? '—')} → ${esc(c[2] === true ? 'actif' : c[2] === false ? 'arrêté' : c[2] ?? '—')}`).join('<br>')}</td><td class="num">${esc(x.x)}, ${esc(x.y)}</td></tr>`;
     const itemRow = (x) => `<tr><td>${icon(x.icon, '', x.name)} ${esc(x.name)}</td><td class="num">${fmtRate(x.a, x.unit)}</td><td class="num">${fmtRate(x.b, x.unit)}</td><td class="num">${delta(x.a, x.b, '', false)}</td></tr>`;
     $('#cmp-body').innerHTML = head + kpis +
       `<div class="grid-12">
@@ -696,7 +696,7 @@ window.Analysis = (function () {
     ].join('');
     $('#inv-items').innerHTML = inv.rows.map((r) => `<option value="${esc(r.name)}">`).join('');
     const kinds = [...new Set(inv.entries.map((e) => e.kind))];
-    $('#inv-chips').innerHTML = kinds.map((k) => `<button class="chip ${inv.filter === k ? 'is-on' : ''}" data-inv-kind="${k}" type="button">${KIND_LABEL[k] || k} <b>${fmtInt(inv.entries.filter((e) => e.kind === k).length)}</b></button>`).join('') +
+    $('#inv-chips').innerHTML = kinds.map((k) => `<button class="chip ${inv.filter === k ? 'is-on' : ''}" data-inv-kind="${esc(k)}" type="button">${esc(KIND_LABEL[k] || k)} <b>${fmtInt(inv.entries.filter((e) => e.kind === k).length)}</b></button>`).join('') +
       `<button class="chip ${!inv.filter ? 'is-on' : ''}" data-inv-kind="" type="button">Tous <b>${fmtInt(inv.entries.length)}</b></button>`;
     $$('[data-inv-kind]').forEach((b) => b.addEventListener('click', () => { inventory.filter = b.getAttribute('data-inv-kind') || null; renderInventory(); }));
     let list = inv.entries.filter((e) => !inventory.filter || e.kind === inventory.filter);
@@ -714,9 +714,9 @@ window.Analysis = (function () {
     $('#inv-tbody').innerHTML = list.map((e) => {
       const tot = e.items.reduce((a, it) => a + it.n, 0);
       const shown = e.items.slice(0, 5);
-      return `<tr><td>${esc(e.name)}<div class="muted an-small">${KIND_LABEL[e.kind] || e.kind}</div></td>` +
+      return `<tr><td>${esc(e.name)}<div class="muted an-small">${esc(KIND_LABEL[e.kind] || e.kind)}</div></td>` +
         `<td>${shown.length ? shown.map((it) => `<span class="an-item">${icon(it.item.ic, '', it.item.n)} ${fmt(it.n, 0)} <span class="muted">${esc(it.item.n)}</span></span>`).join('') : '<span class="muted">vide</span>'}${e.items.length > 5 ? `<span class="muted"> +${e.items.length - 5}</span>` : ''}</td>` +
-        `<td class="num">${fmt(tot, 0)}</td><td>${esc(e.zone || '—')}</td><td class="num">${e.x}, ${e.y}</td>` +
+        `<td class="num">${fmt(tot, 0)}</td><td>${esc(e.zone || '—')}</td><td class="num">${esc(e.x)}, ${esc(e.y)}</td>` +
         `<td><button class="link-btn" data-inv-i="${e.i}" type="button">Carte</button></td></tr>`;
     }).join('') || '<tr><td colspan="6" class="muted">Aucun emplacement.</td></tr>';
     $('#inv-note').textContent = total > list.length ? `${fmtInt(total - list.length)} autres emplacements non affichés : précisez la recherche.` : '';
@@ -726,7 +726,7 @@ window.Analysis = (function () {
       window.MapView.fitWorld([[e.x - 15, e.y - 15], [e.x + 15, e.y + 15]]);
       gotoMap();
     }));
-    $('#inv-items-tbody').innerHTML = inv.rows.slice(0, 60).map((r) => `<tr><td>${icon(r.icon, '', r.name)} ${esc(r.name)} <span class="muted">${r.unit}</span></td><td class="num">${fmt(r.total, 1)}</td><td class="num">${fmtInt(r.places)}</td><td>${r.fuel ? '<span class="ok">carburant</span>' : r.unused ? '<span class="ko">sans consommateur</span>' : '<span class="muted">consommée</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun stock.</td></tr>';
+    $('#inv-items-tbody').innerHTML = inv.rows.slice(0, 60).map((r) => `<tr><td>${icon(r.icon, '', r.name)} ${esc(r.name)} <span class="muted">${esc(r.unit)}</span></td><td class="num">${fmt(r.total, 1)}</td><td class="num">${fmtInt(r.places)}</td><td>${r.fuel ? '<span class="ok">carburant</span>' : r.unused ? '<span class="ko">sans consommateur</span>' : '<span class="muted">consommée</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun stock.</td></tr>';
     const zoneTotals = new Map();
     for (const r of inv.rows) for (const [z, v] of r.zones) { let t = zoneTotals.get(z); if (!t) { t = { total: 0, top: [] }; zoneTotals.set(z, t); } t.total += v; t.top.push([r.name, v, r.icon]); }
     $('#inv-zones').innerHTML = [...zoneTotals.entries()].sort((a, b) => b[1].total - a[1].total).map(([z, t]) =>
