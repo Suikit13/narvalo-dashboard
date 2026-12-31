@@ -8,19 +8,20 @@ window.Analysis = (function () {
   'use strict';
   const ICO_EMPTY = '<span class="ico ico-empty"></span>';
   function initials(name) { return (name || '?').replace(/[^\p{L}\p{N} ]/ug, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join(''); }
+  // label : un groupe (filtres, chiffres clés, accueil) ; one : une ligne du tableau quand le singulier diffère
   const ISSUE = {
-    noRecipe: { label: 'Sans recette', color: '#a78bfa', hint: 'Machine de production configurée sur aucune recette.' },
-    stopped: { label: 'À l\u2019arrêt', color: '#ff6b6b', hint: 'Recette configurée mais machine arrêtée (entrée manquante, sortie bloquée ou absence de puissance : la sauvegarde ne précise pas la cause).' },
-    partial: { label: 'Production partielle', color: '#ffb347', hint: 'Machine active qui n\u2019a produit que pendant une partie des 5 dernières minutes mesurées.' },
-    noFuel: { label: 'Générateur sans carburant', color: '#ff6b6b', hint: 'Générateur vide.' },
-    genOff: { label: 'Générateur à l\u2019arrêt', color: '#ff8a5b', hint: 'Générateur qui ne produit pas.' },
-    noInput: { label: 'Entrée non raccordée', color: '#ff5a4a', hint: 'Aucun tapis ni tuyau branché sur l\u2019entrée : la machine ne peut rien recevoir.' },
-    noOutput: { label: 'Sortie non raccordée', color: '#ff5a4a', hint: 'Aucun tapis ni tuyau branché sur la sortie : la production ne peut pas partir.' },
+    noRecipe: { label: 'Machines sans recette', one: 'Machine sans recette', color: '#a78bfa', hint: 'Machine de production configurée sur aucune recette.' },
+    stopped: { label: 'Machines à l\u2019arrêt', one: 'Machine à l\u2019arrêt', color: '#ff6b6b', hint: 'Recette configurée mais machine arrêtée (entrée manquante, sortie bloquée ou absence de puissance : la sauvegarde ne précise pas la cause).' },
+    partial: { label: 'Machines ralenties', one: 'Machine ralentie', color: '#ffb347', hint: 'Machine active qui n\u2019a produit que pendant une partie des 5 dernières minutes mesurées.' },
+    noFuel: { label: 'Générateurs sans carburant', one: 'Générateur sans carburant', color: '#ff6b6b', hint: 'Générateur vide.' },
+    genOff: { label: 'Générateurs à l\u2019arrêt', one: 'Générateur à l\u2019arrêt', color: '#ff8a5b', hint: 'Générateur qui ne produit pas.' },
+    noInput: { label: 'Entrées non raccordées', one: 'Entrée non raccordée', color: '#ff5a4a', hint: 'Aucun tapis ni tuyau branché sur l\u2019entrée : la machine ne peut rien recevoir.' },
+    noOutput: { label: 'Sorties non raccordées', one: 'Sortie non raccordée', color: '#ff5a4a', hint: 'Aucun tapis ni tuyau branché sur la sortie : la production ne peut pas partir.' },
     deadEnd: { label: 'Tapis sans destination', color: '#ff8a5b', hint: 'La sortie mène à un bout de tapis ou un support non relié.' },
     noDest: { label: 'Production sans débouché (estimé)', color: '#ffb347', hint: 'Aucune machine ni stockage en aval.' },
     starved: { label: 'Alimentation insuffisante (estimé)', color: '#ffb347', hint: 'Les machines amont ne peuvent fournir qu\u2019une partie des entrées nécessaires.' },
     oversupply: { label: 'Surproduction (estimé)', color: '#f6c453', hint: 'Les machines aval demandent moins que la production, sans stockage pour absorber le reste.' },
-    saturated: { label: 'Stockage sans emplacement libre', color: '#f6c453', hint: 'Toutes les piles du conteneur sont occupées.' }
+    saturated: { label: 'Stockages pleins', one: 'Stockage plein', color: '#f6c453', hint: 'Toutes les piles du conteneur sont occupées.' }
   };
   const GEN_FALLBACK_MW = { Build_GeneratorNuclear_C: 2500, Build_GeneratorCoal_C: 75, Build_GeneratorFuel_C: 150, Build_GeneratorBiomass_C: 30, Build_GeneratorIntegratedBiomass_C: 50, Build_AlienPowerBuilding_C: 500, Build_GeneratorGeoThermal_C: 200 };
   let D, S, E, R, M, V, L;
@@ -60,10 +61,9 @@ window.Analysis = (function () {
     return `<span class="delta ${d === 0 ? 'is-flat' : good ? 'is-up' : 'is-down'}">${sign}${fmt(Math.abs(d), 1)} ${unit || ''}</span>`;
   }
   function kpi(o) {
-    return `<div class="kpi-card" style="--kpi-color:${o.color};--kpi-glow:${o.glow || 'rgba(255,138,31,.2)'}">` +
-      `<div class="kpi-top"><span class="kpi-label">${esc(o.label)}</span></div>` +
-      `<div class="kpi-value"><span class="val">${o.value}</span>${o.unit ? `<span class="unit">${esc(o.unit)}</span>` : ''}</div>` +
-      `<div class="kpi-sub">${o.sub || ''}</div></div>`;
+    return `<div class="kpi-card"><span class="kpi-label">${esc(o.label)}</span>` +
+      `<span class="kpi-value${o.bad ? ' is-bad' : ''}"><span class="val">${o.value}</span>${o.unit ? `<span class="unit">${esc(o.unit)}</span>` : ''}</span>` +
+      `<span class="kpi-sub">${o.sub || ''}</span></div>`;
   }
   function itemOf(idx) { return (V && V.items && V.items[idx]) || { n: '?', u: 'u/min' }; }
   function qunit(item) { return item && item.f && item.f !== 'Solide' ? 'm³' : 'u'; }
@@ -193,22 +193,25 @@ window.Analysis = (function () {
     $('#diag-sub').innerHTML = `<strong>${fmtInt(diag.machines)}</strong> machines de production examinées, <strong>${fmtInt(diag.active)}</strong> en marche, <strong>${fmtInt(diag.issues.length)}</strong> points d'attention.`;
     const lostTxt = lostTotal.length ? lostTotal.map((l) => `${fmtRate(l.rate, 'u/min')} de ${esc(l.name)}`).join(' · ') : 'rien';
     const chipKinds = ['stopped', 'partial', 'noInput', 'noOutput', 'deadEnd', 'starved', 'oversupply', 'noDest', 'saturated', 'noRecipe', 'genOff', 'noFuel'];
-    $('#diag-kpis').innerHTML = [
-      kpi({ label: 'Machines à l\u2019arrêt', value: fmtInt(count('stopped')), color: '#ff6b6b', glow: 'rgba(255,107,107,.25)', sub: 'recette configurée, production nulle' }),
-      kpi({ label: 'Entrées non raccordées', value: fmtInt(count('noInput')), color: '#ff5a4a', glow: 'rgba(255,90,74,.25)', sub: 'aucun tapis ni tuyau sur l\u2019entrée' }),
-      kpi({ label: 'Sorties sans destination', value: fmtInt(count('noOutput') + count('deadEnd')), color: '#ff8a5b', glow: 'rgba(255,138,91,.25)', sub: `dont ${fmtInt(count('deadEnd'))} vers un bout de tapis non relié` }),
-      kpi({ label: 'Alimentation insuffisante', value: fmtInt(count('starved')), color: '#ffb347', glow: 'rgba(255,179,71,.25)', sub: 'estimé d\u2019après les machines amont' }),
-      kpi({ label: 'Production sans débouché', value: fmtInt(count('oversupply') + count('noDest')), color: '#f6c453', glow: 'rgba(246,196,83,.25)', sub: `estimé · ${fmtInt(count('noDest'))} sans aucune machine en aval` }),
-      kpi({ label: 'Stockages saturés', value: fmtInt(count('saturated')), color: '#a78bfa', glow: 'rgba(167,139,250,.25)', sub: 'plus aucun emplacement libre' })
-    ].join('') + [
-      kpi({ label: 'Production partielle', value: fmtInt(count('partial')), color: '#ffb347', glow: 'rgba(255,179,71,.25)', sub: 'active, mais en dessous de 90 % de productivité' }),
-      kpi({ label: 'Sans recette', value: fmtInt(count('noRecipe')), color: '#a78bfa', glow: 'rgba(167,139,250,.25)', sub: 'machines de production non configurées' }),
-      kpi({ label: 'Générateurs arrêtés', value: fmtInt(count('genOff') + count('noFuel')), color: '#ff8a5b', glow: 'rgba(255,138,91,.25)', sub: `dont ${fmtInt(count('noFuel'))} sans carburant` }),
-      kpi({ label: 'Production perdue', value: lostTotal.length ? fmt(lostTotal[0].rate, 0) : '0', unit: lostTotal.length ? 'u/min' : '', color: '#2ee6a6', glow: 'rgba(46,230,166,.2)', sub: lostTotal.length ? `de ${esc(lostTotal[0].name)} (estimation)` : 'aucune perte estimée' }),
-      kpi({ label: 'Bouts de tapis non reliés', value: fmtInt(diag.netStats.deadTotal), color: '#8ea3b8', glow: 'rgba(142,163,184,.2)', sub: 'supports et extrémités sans suite (souvent volontaires)' }),
-      kpi({ label: 'Réseau électrique', value: fmt(S.usagePct, 1), unit: '%', color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', sub: diag.peakUsage != null ? `charge actuelle · pic possible si tout tourne : ${fmt(diag.peakUsage, 0)} %` : 'charge actuelle' })
-    ].join('');
-    $('#diag-chips').innerHTML = chipKinds.map((k) => `<button class="chip ${diag.filter === k ? 'is-on' : ''}" data-diag="${k}" type="button"><i style="background:${ISSUE[k].color}"></i>${ISSUE[k].label} <b>${fmtInt(count(k))}</b></button>`).join('') +
+    const checks = [
+      { label: ISSUE.stopped.label, value: fmtInt(count('stopped')), sub: 'recette configurée, production nulle' },
+      { label: ISSUE.noInput.label, value: fmtInt(count('noInput')), sub: 'aucun tapis ni tuyau sur l\u2019entrée' },
+      { label: 'Sorties sans destination', value: fmtInt(count('noOutput') + count('deadEnd')), sub: `dont ${fmtInt(count('deadEnd'))} vers un bout de tapis non relié` },
+      { label: 'Alimentation insuffisante', value: fmtInt(count('starved')), sub: 'estimé d\u2019après les machines amont' },
+      { label: 'Production sans débouché', value: fmtInt(count('oversupply') + count('noDest')), sub: `estimé · ${fmtInt(count('noDest'))} sans aucune machine en aval` },
+      { label: ISSUE.saturated.label, value: fmtInt(count('saturated')), sub: 'plus aucun emplacement libre' },
+      { label: ISSUE.partial.label, value: fmtInt(count('partial')), sub: 'active, mais en dessous de 90 % de productivité' },
+      { label: ISSUE.noRecipe.label, value: fmtInt(count('noRecipe')), sub: 'machines de production non configurées' },
+      { label: ISSUE.genOff.label, value: fmtInt(count('genOff') + count('noFuel')), sub: `dont ${fmtInt(count('noFuel'))} sans carburant` },
+      { label: 'Production perdue', value: lostTotal.length ? fmt(lostTotal[0].rate, 0) : '0', unit: lostTotal.length ? 'u/min' : '', sub: lostTotal.length ? `de ${esc(lostTotal[0].name)} (estimation)` : 'aucune perte estimée' },
+      { label: 'Bouts de tapis non reliés', value: fmtInt(diag.netStats.deadTotal), sub: 'supports et extrémités sans suite (souvent volontaires)' },
+      { label: 'Réseau électrique', value: fmt(S.usagePct, 1), unit: '%', sub: diag.peakUsage != null ? `charge actuelle · pic possible si tout tourne : ${fmt(diag.peakUsage, 0)} %` : 'charge actuelle' }
+    ];
+    const clear = checks.filter((c) => c.value === '0');
+    $('#diag-kpis').innerHTML = checks.filter((c) => c.value !== '0').map(kpi).join('');
+    $('#diag-clear').hidden = !clear.length;
+    $('#diag-clear').innerHTML = `<span>Rien à signaler :</span> ${clear.map((c) => `<span>${c.label}</span>`).join(', ')}.`;
+    $('#diag-chips').innerHTML = chipKinds.filter((k) => count(k) || diag.filter === k).map((k) => `<button class="chip ${diag.filter === k ? 'is-on' : ''}" data-diag="${k}" type="button"><i style="background:${ISSUE[k].color}"></i><span>${ISSUE[k].label}</span> <b>${fmtInt(count(k))}</b></button>`).join('') +
       `<button class="chip ${!diag.filter ? 'is-on' : ''}" data-diag="" type="button">Tout <b>${fmtInt(diag.issues.length)}</b></button>`;
     renderAdvice();
     $$('[data-diag]').forEach((b) => b.addEventListener('click', () => { diag.filter = b.getAttribute('data-diag') || null; renderDiag(); }));
@@ -221,6 +224,29 @@ window.Analysis = (function () {
     }).join('');
     $('#diag-note').innerHTML = `L'absence de puissance n'est pas enregistrée par la sauvegarde : une machine à l'arrêt peut être arrêtée faute d'entrée, sortie bloquée ou non alimentée. ` +
       `La production perdue est estimée à partir de la recette configurée et de la productivité mesurée sur les 5 dernières minutes. ${diag.peakUsage != null && diag.peakUsage > 100 ? `<b class="ko">Si tout le parc tournait en même temps, la demande (${fmt(diag.peakUsage, 0)} % de la production) dépasserait la production.</b>` : ''}`;
+  }
+  // Accueil : mêmes règles et mêmes noms que l'onglet Diagnostic
+  const TODO = [
+    ['noInput', () => 'Elles ne reçoivent rien'],
+    ['stopped', () => 'Recette réglée, mais rien ne sort'],
+    ['deadEnd', () => 'La production reste sur place'],
+    ['saturated', () => 'Ils finissent par bloquer l\u2019amont'],
+    ['partial', () => 'Elles tournent à moins de 90 %'],
+    ['noFuel', () => 'À ravitailler'],
+    ['genOff', () => (S.balanceMW < 0 ? 'À relancer, le réseau est en déficit' : 'Pas urgent, il reste du courant')]
+  ];
+  function overviewStatus() {
+    const d = computeDiag();
+    const count = (k) => d.issues.filter((i) => i.kind === k).length;
+    return {
+      machines: d.machines, active: d.active, stopped: count('stopped'),
+      todo: TODO.map(([kind, hint]) => ({ kind, count: count(kind), label: ISSUE[kind].label, hint: hint() })).filter((t) => t.count).slice(0, 5)
+    };
+  }
+  function openIssue(kind) {
+    diag = computeDiag();
+    diag.filter = kind; // repris par renderDiag
+    window.App.showTab('diag');
   }
   function renderAdvice() {
     const host = $('#diag-advice');
@@ -243,7 +269,7 @@ window.Analysis = (function () {
     const ov = count('oversupply');
     if (ov) advice.push({ kind: 'oversupply', text: `<b>${fmtInt(ov)}</b> machines produisent plus que leurs clients ne demandent (estimé) : ajouter un stockage en aval ou réorienter le surplus.` });
     const sa = count('saturated');
-    if (sa) advice.push({ kind: 'saturated', text: `Vider ou compléter <b>${fmtInt(sa)}</b> stockages sans emplacement libre, sinon les machines en amont vont se bloquer.` });
+    if (sa) advice.push({ kind: 'saturated', text: `Vider ou compléter <b>${fmtInt(sa)}</b> stockages pleins, sinon les machines en amont vont se bloquer.` });
     if (diag.overloaded.length) advice.push({ kind: '', text: `<b>${fmtInt(diag.overloaded.length)}</b> circuits électriques consomment plus que leur production propre.` });
     if (diag.peakUsage != null && diag.peakUsage > 100) advice.push({ kind: '', text: `Si tout le parc tournait en même temps, la demande atteindrait ${fmt(diag.peakUsage, 0)} % de la production : augmenter la capacité avant de relancer les machines à l'arrêt.` });
     if (!advice.length) advice.push({ kind: '', text: 'Aucune action prioritaire détectée par les règles actuelles.' });
@@ -258,7 +284,7 @@ window.Analysis = (function () {
     rows = rows.slice(0, 60);
     $('#diag-tbody').innerHTML = rows.map((i) => {
       const pos = i.info._pos || infoPos(i.idx);
-      return `<tr data-kind="${i.kind}"><td><span class="an-dot" style="background:${ISSUE[i.kind].color}"></span>${ISSUE[i.kind].label}${i.since != null ? `<div class="muted an-small">depuis ${fmtDur(i.since)}</div>` : ''}</td>` +
+      return `<tr data-kind="${i.kind}"><td><span class="an-dot" style="background:${ISSUE[i.kind].color}"></span>${ISSUE[i.kind].one || ISSUE[i.kind].label}${i.since != null ? `<div class="muted an-small">depuis ${fmtDur(i.since)}</div>` : ''}</td>` +
         `<td>${icon(i.info.icon, '', i.info.name)} ${esc(i.info.name)}</td><td>${esc(i.info.recipe || i.info.fuel || '—')}${i.info.fuelLeft != null ? `<div class="muted an-small">${fmt(i.info.fuelLeft, 0)} de carburant</div>` : ''}</td>` +
         `<td class="num">${i.info.prod != null ? fmt(i.info.prod, 0) + ' %' : '—'}</td>` +
         `<td class="num">${i.detail ? esc(i.detail) : i.lost ? `−${fmtRate(i.lost.rate, i.lost.item.u)} ${esc(i.lost.item.n)}` : '—'}</td><td class="num">${pos ? `${esc(pos[0])}, ${esc(pos[1])}` : '—'}</td></tr>`;
@@ -420,7 +446,7 @@ window.Analysis = (function () {
     if (!sim) simInit();
     $('#sim-sources').innerHTML = E.sources.map((s, i) => {
       const u = unitMW(s);
-      return `<tr><td>${icon(s.icon)} ${esc(s.name)}</td><td class="num">${fmtInt(s.count)}</td><td class="num">${fmtInt(s.active)}</td><td class="num">${u ? fmt(u, 0) : '—'}</td>` +
+      return `<tr><td>${icon(s.icon)} ${esc(s.name)}</td><td class="num">${fmtInt(s.count)}</td><td class="num">${u ? fmt(u, 0) : '—'}</td>` +
         `<td><div class="sim-slider"><input type="range" min="0" max="${esc(s.count)}" step="1" value="${esc(sim.on[s.cls])}" data-on="${i}" aria-label="Générateurs actifs pour ${esc(s.name)}"><span data-onv="${i}">${esc(sim.on[s.cls])}</span></div></td>` +
         `<td class="num"><input type="number" class="sim-num" min="-${esc(s.count)}" max="500" step="1" value="${sim.extra[s.cls]}" data-extra="${i}" aria-label="Générateurs ajoutés"></td>` +
         `<td class="num" data-prod="${i}"></td></tr>`;
@@ -456,10 +482,10 @@ window.Analysis = (function () {
     status.className = 'badge an-badge-' + cls; status.textContent = txt;
     const [pp, pu] = fmtMW(prod), [dd, du] = fmtMW(demand), [bb, bu] = fmtMW(Math.abs(balance));
     $('#sim-kpis').innerHTML = [
-      kpi({ label: 'Production du scénario', value: pp, unit: pu, color: '#ff8a1f', glow: 'rgba(255,138,31,.25)', sub: `${fmtInt(activeCount)} générateurs actifs (actuellement ${fmtInt(S.generatorActive)})` }),
-      kpi({ label: 'Demande', value: dd, unit: du, color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', sub: sim.load === 'now' ? 'charge actuelle de l\u2019usine' : sim.load === 'max' ? 'tout le parc de machines au maximum' : 'charge personnalisée' }),
-      kpi({ label: 'Bilan', value: (balance >= 0 ? '+' : '−') + bb, unit: bu, color: balance >= 0 ? '#2ee6a6' : '#ff6b6b', glow: balance >= 0 ? 'rgba(46,230,166,.2)' : 'rgba(255,107,107,.25)', sub: balance >= 0 ? 'marge disponible' : 'déficit' }),
-      kpi({ label: 'Taux d\u2019utilisation', value: usage != null ? fmt(usage, 1) : '—', unit: usage != null ? '%' : '', color: usage != null && usage > 100 ? '#ff6b6b' : '#ffb347', sub: 'demande / production' })
+      kpi({ label: 'Production du scénario', value: pp, unit: pu, sub: `${fmtInt(activeCount)} générateurs actifs (actuellement ${fmtInt(S.generatorActive)})` }),
+      kpi({ label: 'Demande', value: dd, unit: du, sub: sim.load === 'now' ? 'charge actuelle de l\u2019usine' : sim.load === 'max' ? 'tout le parc de machines au maximum' : 'charge personnalisée' }),
+      kpi({ label: 'Bilan', value: (balance >= 0 ? '+' : '−') + bb, unit: bu, bad: balance < 0, sub: balance >= 0 ? 'marge disponible' : 'déficit' }),
+      kpi({ label: 'Taux d\u2019utilisation', value: usage != null ? fmt(usage, 1) : '—', unit: usage != null ? '%' : '', bad: usage != null && usage > 100, sub: 'demande / production' })
     ].join('');
     const notes = [];
     const d = prod - S.productionMW;
@@ -479,16 +505,16 @@ window.Analysis = (function () {
     const paired = L.drones.filter((x) => x.b), orphan = L.drones.filter((x) => !x.b);
     $('#logi-sub').textContent = `${L.lines.length} horaires · ${L.stations.length} gares · ${paired.length} liaisons de drones.`;
     $('#logi-kpis').innerHTML = [
-      kpi({ label: 'Gares', value: fmtInt(L.stations.length), color: '#b87333', glow: 'rgba(184,115,51,.25)', sub: 'stations de fret et de voyageurs' }),
-      kpi({ label: 'Horaires', value: fmtInt(L.lines.length), color: '#ffb347', glow: 'rgba(255,179,71,.25)', sub: `${fmtInt(L.locomotives)} locomotives · ${fmtInt(L.wagons)} wagons` }),
-      kpi({ label: 'Trains autonomes', value: fmtInt(L.selfDriving), color: '#2ee6a6', glow: 'rgba(46,230,166,.2)', sub: 'circulent sans conducteur' }),
-      kpi({ label: 'Signaux', value: fmtInt(L.signals), color: '#ff6b6b', glow: 'rgba(255,107,107,.25)', sub: 'signaux de bloc ferroviaire' }),
-      kpi({ label: 'Stations de drones', value: fmtInt(L.droneStations), color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', sub: `${fmtInt(paired.length)} liaison(s)` }),
-      kpi({ label: 'Stations non reliées', value: fmtInt(orphan.length), color: orphan.length ? '#ff8a5b' : '#2ee6a6', glow: 'rgba(255,138,91,.25)', sub: 'drones immobiles' })
+      kpi({ label: 'Gares', value: fmtInt(L.stations.length), sub: 'stations de fret et de voyageurs' }),
+      kpi({ label: 'Horaires', value: fmtInt(L.lines.length), sub: `${fmtInt(L.locomotives)} locomotives · ${fmtInt(L.wagons)} wagons` }),
+      kpi({ label: 'Trains autonomes', value: fmtInt(L.selfDriving), sub: 'circulent sans conducteur' }),
+      kpi({ label: 'Signaux', value: fmtInt(L.signals), sub: 'signaux de bloc ferroviaire' }),
+      kpi({ label: 'Stations de drones', value: fmtInt(L.droneStations), sub: `${fmtInt(paired.length)} liaison(s)` }),
+      kpi({ label: 'Stations non reliées', value: fmtInt(orphan.length), sub: 'drones immobiles' })
     ].join('');
     $('#logi-lines').innerHTML = L.lines.map((l, i) => `<tr><td>${esc(l.name)}</td><td>${l.stops.map((sname, k) => `<span class="an-stop">${esc(sname)}</span>${k < l.stops.length - 1 ? '<span class="an-arrow">→</span>' : ''}`).join('') || '—'}</td><td class="num">${fmtInt(l.trains)}</td><td><button class="link-btn" data-line="${i}" type="button">Voir</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun horaire.</td></tr>';
     $('#logi-trains-note').textContent = `${fmtInt(L.locomotives)} locomotives et ${fmtInt(L.wagons)} wagons au total, répartis entre les horaires. Le détail des wagons par train n'est pas lu.`;
-    $('#logi-drones').innerHTML = L.drones.map((x, i) => `<tr><td><b>${esc(x.a)}</b></td><td>${x.b ? `<b>${esc(x.a)}</b> ↔ <b>${esc(x.b)}</b>` : '<span class="ko">aucune liaison</span>'}</td><td class="num">${fmtInt(x.trips)}</td><td>${esc(x.fuel || '—')}</td><td>${x.pos ? `<button class="link-btn" data-drone="${i}" type="button">Voir</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune station de drones.</td></tr>';
+    $('#logi-drones').innerHTML = L.drones.map((x, i) => `<tr><td>${esc(x.a)}</td><td>${x.b ? esc(x.b) : '<span class="ko">aucune liaison</span>'}</td><td class="num">${fmtInt(x.trips)}</td><td>${esc(x.fuel || '—')}</td><td>${x.pos ? `<button class="link-btn" data-drone="${i}" type="button">Voir</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune station de drones.</td></tr>';
     $$('[data-line]').forEach((b) => b.addEventListener('click', () => logisticsOnMap(+b.getAttribute('data-line'))));
     $$('[data-drone]').forEach((b) => b.addEventListener('click', () => logisticsOnMap(null, +b.getAttribute('data-drone'))));
     $('#logi-map').addEventListener('click', () => logisticsOnMap());
@@ -589,7 +615,7 @@ window.Analysis = (function () {
     const { a, b, summary: sm, machines: mch, layers: ly, lines, production, consumption, clusters } = res;
     const A = sm.a, B = sm.b;
     const F = (v) => fmtMW(v).join(' ');
-    const head = `<div class="cmp-head"><div><span class="eyebrow">Référence</span><strong>${esc(a.name)}</strong><span>${esc(a.saveDate || '')}</span></div><div class="cmp-arrow">→</div><div><span class="eyebrow">Comparée</span><strong>${esc(b.name)}</strong><span>${esc(b.saveDate || '')}</span></div></div>`;
+    const head = `<div class="cmp-head"><div><span>Référence</span><strong>${esc(a.name)}</strong><span>${esc(a.saveDate || '')}</span></div><div class="cmp-arrow">→</div><div><span>Comparée</span><strong>${esc(b.name)}</strong><span>${esc(b.saveDate || '')}</span></div></div>`;
     const kpis = `<div class="cmp-kpis">${[
       cmpKpi('Production électrique', A.productionMW, B.productionMW, F, false, 'MW'),
       cmpKpi('Consommation', A.consumptionMW, B.consumptionMW, F, true, 'MW'),
@@ -610,24 +636,24 @@ window.Analysis = (function () {
     const itemRow = (x) => `<tr><td>${icon(x.icon, '', x.name)} ${esc(x.name)}</td><td class="num">${fmtRate(x.a, x.unit)}</td><td class="num">${fmtRate(x.b, x.unit)}</td><td class="num">${delta(x.a, x.b, '', false)}</td></tr>`;
     $('#cmp-body').innerHTML = head + kpis +
       `<div class="grid-12">
-        <div class="panel span-7"><div class="panel-head"><div><div class="eyebrow">Machines</div><h3>${fmtInt(mch.addedCount)} ajoutée${mch.addedCount > 1 ? 's' : ''} · ${fmtInt(mch.removedCount)} retirée${mch.removedCount > 1 ? 's' : ''} · ${fmtInt(mch.modifiedCount)} modifiée${mch.modifiedCount > 1 ? 's' : ''}</h3></div>
+        <div class="panel span-7"><div class="panel-head"><h3><span>Machines</span> : ${fmtInt(mch.addedCount)} ajoutée${mch.addedCount > 1 ? 's' : ''} · ${fmtInt(mch.removedCount)} retirée${mch.removedCount > 1 ? 's' : ''} · ${fmtInt(mch.modifiedCount)} modifiée${mch.modifiedCount > 1 ? 's' : ''}</h3>
           <div class="an-tools">${mch.addedCount ? `<button class="btn btn-sm" data-cmp-mach="added" type="button">Ajoutées sur la carte</button>` : ''}${mch.removedCount ? `<button class="btn btn-sm" data-cmp-mach="removed" type="button">Retirées sur la carte</button>` : ''}</div></div>
           <div class="table-wrap table-scroll"><table class="data-table"><thead><tr><th></th><th>Machine</th><th>Recette / changement</th><th class="num">Position</th></tr></thead><tbody>
           ${mch.added.slice(0, 60).map((x) => machineRow(x, 'added')).join('')}${mch.removed.slice(0, 60).map((x) => machineRow(x, 'removed')).join('')}${mch.modified.slice(0, 60).map(modRow).join('') || '<tr><td colspan="4" class="muted">Aucune différence.</td></tr>'}
           </tbody></table></div>
           <p class="table-note">Une machine est reconnue par sa position et son type ; une machine démontée puis rebuilt au même endroit n'apparaît donc pas comme ajoutée.</p></div>
-        <div class="panel span-5"><div class="panel-head"><div><div class="eyebrow">Construction</div><h3>Autres bâtiments et réseaux</h3></div></div>
+        <div class="panel span-5"><div class="panel-head"><h3>Autres bâtiments et réseaux</h3></div>
           <div class="table-wrap table-scroll"><table class="data-table"><thead><tr><th>Catégorie</th><th class="num">Ajoutés</th><th class="num">Retirés</th><th>Principaux types</th><th></th></tr></thead><tbody>${layerRows}</tbody></table></div>
           <div class="table-wrap table-scroll"><table class="data-table"><thead><tr><th>Réseau</th><th class="num">Avant</th><th class="num">Après</th><th class="num">Longueur avant</th><th class="num">Longueur après</th><th class="num">Δ longueur</th></tr></thead><tbody>
           ${line('belts', 'Tapis convoyeurs')}${line('pipes', 'Tuyaux')}${line('rails', 'Rails')}${line('hypertubes', 'Hyper-tubes')}${line('wires', 'Câbles électriques')}</tbody></table></div></div>
       </div>
       <div class="grid-12">
-        <div class="panel span-6"><div class="panel-head"><div><div class="eyebrow">Production</div><h3>Production par recettes : plus fortes évolutions</h3></div></div>
+        <div class="panel span-6"><div class="panel-head"><h3>Production par recettes : plus fortes évolutions</h3></div>
           <div class="table-wrap table-scroll"><table class="data-table"><thead><tr><th>Produit</th><th class="num">Avant</th><th class="num">Après</th><th class="num">Δ</th></tr></thead><tbody>${production.slice(0, 25).map(itemRow).join('') || '<tr><td colspan="4" class="muted">Aucun changement.</td></tr>'}</tbody></table></div></div>
-        <div class="panel span-6"><div class="panel-head"><div><div class="eyebrow">Consommation</div><h3>Ressources consommées : plus fortes évolutions</h3></div></div>
+        <div class="panel span-6"><div class="panel-head"><h3>Ressources consommées : plus fortes évolutions</h3></div>
           <div class="table-wrap table-scroll"><table class="data-table"><thead><tr><th>Ressource</th><th class="num">Avant</th><th class="num">Après</th><th class="num">Δ</th></tr></thead><tbody>${consumption.slice(0, 25).map(itemRow).join('') || '<tr><td colspan="4" class="muted">Aucun changement.</td></tr>'}</tbody></table></div></div>
       </div>
-      <div class="panel"><div class="panel-head"><div><div class="eyebrow">Pôles industriels</div><h3>${clusters.new.length} nouveaux · ${clusters.gone.length} disparus</h3></div></div>
+      <div class="panel"><div class="panel-head"><h3><span>Pôles industriels</span> : ${clusters.new.length} nouveaux · ${clusters.gone.length} disparus</h3></div>
         <div class="an-chips">${clusters.new.map((n) => `<span class="chip"><b class="ok">+</b> ${esc(n)}</span>`).join('')}${clusters.gone.map((n) => `<span class="chip"><b class="ko">−</b> ${esc(n)}</span>`).join('') || '<span class="muted">Mêmes pôles détectés.</span>'}</div></div>`;
     $$('[data-cmp-layer]').forEach((btn) => btn.addEventListener('click', () => {
       const x = ly[btn.getAttribute('data-cmp-layer')];
@@ -687,12 +713,12 @@ window.Analysis = (function () {
     const nonEmpty = inv.entries.filter((e) => e.items.length).length;
     $('#inv-sub').innerHTML = `<strong>${fmtInt(inv.entries.length)}</strong> emplacements (<strong>${fmtInt(nonEmpty)}</strong> non vides), <strong>${fmtInt(inv.rows.length)}</strong> ressources différentes, <strong>${fmtInt(totalCount)}</strong> unités et m³ stockés.`;
     $('#inv-kpis').innerHTML = [
-      kpi({ label: 'Emplacements de stockage', value: fmtInt(inv.entries.length), color: '#ffb347', glow: 'rgba(255,179,71,.25)', sub: `dont ${fmtInt(nonEmpty)} non vides` }),
-      kpi({ label: 'Ressources différentes', value: fmtInt(inv.rows.length), color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', sub: 'types d\u2019items présents dans les stocks' }),
-      kpi({ label: 'Conteneurs', value: fmtInt(inv.entries.filter((e) => e.kind === 'container').length), color: '#a78bfa', glow: 'rgba(167,139,250,.25)', sub: 'conteneurs de stockage Mk1 et Mk2' }),
-      kpi({ label: 'Réserves de carburant', value: fmt(fuelCount, 0), unit: 'u', color: '#ff8a1f', glow: 'rgba(255,138,31,.25)', sub: 'carburants des générateurs' }),
-      kpi({ label: 'Sans consommateur', value: fmtInt(unused.length), color: unused.length ? '#ff8a5b' : '#2ee6a6', glow: 'rgba(255,138,91,.25)', sub: 'ressources stockées qu\u2019aucune recette n\u2019utilise' }),
-      kpi({ label: 'Ressource la plus stockée', value: inv.rows[0] ? fmt(inv.rows[0].total, 0) : '0', unit: inv.rows[0] ? inv.rows[0].unit : '', color: '#2ee6a6', glow: 'rgba(46,230,166,.2)', sub: inv.rows[0] ? esc(inv.rows[0].name) : '—' })
+      kpi({ label: 'Emplacements de stockage', value: fmtInt(inv.entries.length), sub: `dont ${fmtInt(nonEmpty)} non vides` }),
+      kpi({ label: 'Ressources différentes', value: fmtInt(inv.rows.length), sub: 'types d\u2019items présents dans les stocks' }),
+      kpi({ label: 'Conteneurs', value: fmtInt(inv.entries.filter((e) => e.kind === 'container').length), sub: 'conteneurs de stockage Mk1 et Mk2' }),
+      kpi({ label: 'Réserves de carburant', value: fmt(fuelCount, 0), unit: 'u', sub: 'carburants des générateurs' }),
+      kpi({ label: 'Sans consommateur', value: fmtInt(unused.length), sub: 'ressources stockées qu\u2019aucune recette n\u2019utilise' }),
+      kpi({ label: 'Ressource la plus stockée', value: inv.rows[0] ? fmt(inv.rows[0].total, 0) : '0', unit: inv.rows[0] ? inv.rows[0].unit : '', sub: inv.rows[0] ? esc(inv.rows[0].name) : '—' })
     ].join('');
     $('#inv-items').innerHTML = inv.rows.map((r) => `<option value="${esc(r.name)}">`).join('');
     const kinds = [...new Set(inv.entries.map((e) => e.kind))];
@@ -716,9 +742,9 @@ window.Analysis = (function () {
       const shown = e.items.slice(0, 5);
       return `<tr><td>${esc(e.name)}<div class="muted an-small">${esc(KIND_LABEL[e.kind] || e.kind)}</div></td>` +
         `<td>${shown.length ? shown.map((it) => `<span class="an-item">${icon(it.item.ic, '', it.item.n)} ${fmt(it.n, 0)} <span class="muted">${esc(it.item.n)}</span></span>`).join('') : '<span class="muted">vide</span>'}${e.items.length > 5 ? `<span class="muted"> +${e.items.length - 5}</span>` : ''}</td>` +
-        `<td class="num">${fmt(tot, 0)}</td><td>${esc(e.zone || '—')}</td><td class="num">${esc(e.x)}, ${esc(e.y)}</td>` +
+        `<td class="num">${fmt(tot, 0)}</td><td>${esc(e.zone || '—')}</td>` +
         `<td><button class="link-btn" data-inv-i="${e.i}" type="button">Carte</button></td></tr>`;
-    }).join('') || '<tr><td colspan="6" class="muted">Aucun emplacement.</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">Aucun emplacement.</td></tr>';
     $('#inv-note').textContent = total > list.length ? `${fmtInt(total - list.length)} autres emplacements non affichés : précisez la recherche.` : '';
     $$('[data-inv-i]').forEach((b) => b.addEventListener('click', () => {
       const e = inv.entries[+b.getAttribute('data-inv-i')];
@@ -726,7 +752,7 @@ window.Analysis = (function () {
       window.MapView.fitWorld([[e.x - 15, e.y - 15], [e.x + 15, e.y + 15]]);
       gotoMap();
     }));
-    $('#inv-items-tbody').innerHTML = inv.rows.slice(0, 60).map((r) => `<tr><td>${icon(r.icon, '', r.name)} ${esc(r.name)} <span class="muted">${esc(r.unit)}</span></td><td class="num">${fmt(r.total, 1)}</td><td class="num">${fmtInt(r.places)}</td><td>${r.fuel ? '<span class="ok">carburant</span>' : r.unused ? '<span class="ko">sans consommateur</span>' : '<span class="muted">consommée</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun stock.</td></tr>';
+    $('#inv-items-tbody').innerHTML = inv.rows.slice(0, 60).map((r) => `<tr><td>${icon(r.icon, '', r.name)} ${esc(r.name)}</td><td class="num">${fmt(r.total, 1)}</td><td>${r.fuel ? '<span class="ok">carburant</span>' : r.unused ? '<span class="muted">sans consommateur</span>' : '<span class="muted">consommée</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Aucun stock.</td></tr>';
     const zoneTotals = new Map();
     for (const r of inv.rows) for (const [z, v] of r.zones) { let t = zoneTotals.get(z); if (!t) { t = { total: 0, top: [] }; zoneTotals.set(z, t); } t.total += v; t.top.push([r.name, v, r.icon]); }
     $('#inv-zones').innerHTML = [...zoneTotals.entries()].sort((a, b) => b[1].total - a[1].total).map(([z, t]) =>
@@ -766,17 +792,11 @@ window.Analysis = (function () {
     }
     return zones.filter((c) => c.machines || c.genOut).map((c) => {
       const prodRate = [...c.out.values()].reduce((a, v) => a + v, 0);
-      const consRate = [...c.in.values()].reduce((a, v) => a + v, 0);
       const imports = [], surplus = [];
       for (const [i, v] of c.in) if (!c.out.has(i)) imports.push({ item: itemOf(i), rate: v });
       for (const [i, v] of c.out) { const d = v - (c.in.get(i) || 0); if (d > 0.5) surplus.push({ item: itemOf(i), rate: d }); }
       imports.sort((a, b) => b.rate - a.rate); surplus.sort((a, b) => b.rate - a.rate);
-      const notes = [];
-      if (c.idle) notes.push(`${fmtInt(c.idle)} machine${c.idle > 1 ? 's' : ''} à l'arrêt`);
-      if (surplus.length) notes.push(`surplus de ${esc(surplus[0].item.n)} (${fmtRate(surplus[0].rate, surplus[0].item.unit)}) non consommé sur place`);
-      if (imports.length > 8) notes.push(`${imports.length} ressources importées : forte dépendance`);
-      if (c.power > 0 && prodRate === 0) notes.push('consomme sans produire');
-      return { name: c.name, bbox: c.bbox, machines: c.machines, active: c.active, idle: c.idle, power: c.power, genOut: c.genOut, prodRate, consRate, imports, surplus, stock: stock.get(c.name) || 0, notes };
+      return { name: c.name, bbox: c.bbox, machines: c.machines, active: c.active, idle: c.idle, power: c.power, genOut: c.genOut, prodRate, imports, surplus, stock: stock.get(c.name) || 0 };
     }).sort((a, b) => b.prodRate - a.prodRate);
   }
   function renderPoles() {
@@ -795,14 +815,14 @@ window.Analysis = (function () {
     $('#poles-sub').textContent = `${poles.rows.length} pôles classés par production (recettes actives) · ${fmtInt(poles.rows.reduce((a, r) => a + r.machines, 0))} machines au total.`;
     $('#poles-tbody').innerHTML = rows.map((r, i) => {
       const share = total ? Math.round(100 * r.prodRate / total) : 0;
-      return `<tr><td><b>${esc(r.name)}</b><div class="muted an-small">${share} % de la production · ${fmt(r.genOut / 1000, 1)} GW produits</div></td>` +
-        `<td class="num">${fmtInt(r.active)} / ${fmtInt(r.machines)}</td><td class="num"><b>${fmt(r.prodRate, 0)}</b><div class="muted an-small">u & m³ / min</div></td><td class="num">${fmt(r.consRate, 0)}</td>` +
-        `<td class="num">${fmtMW(r.power).join(' ')}</td><td class="num ${r.idle ? 'ko' : ''}">${fmtInt(r.idle)}</td>` +
+      return `<tr><td><b>${esc(r.name.replace(' · ', ', '))}</b><div class="muted an-small">${share} % de la production · ${fmt(r.genOut / 1000, 1)} GW produits</div></td>` +
+        `<td class="num">${fmtInt(r.active)} / ${fmtInt(r.machines)}</td><td class="num"><b>${fmt(r.prodRate, 0)}</b><div class="muted an-small">u & m³ / min</div></td>` +
+        `<td class="num">${fmtMW(r.power).join(' ')}</td><td class="num">${fmtInt(r.idle)}</td>` +
         `<td class="num" title="${esc(r.imports.slice(0, 8).map((x) => x.item.n).join(', '))}">${r.imports.length}<div class="muted an-small">${r.imports.slice(0, 3).map((x) => esc(x.item.n)).join(', ')}</div></td>` +
         `<td>${r.surplus.slice(0, 3).map((s) => `<span class="an-item">${icon(s.item.ic)} +${fmtRate(s.rate, s.item.unit)}</span>`).join('') || '<span class="muted">—</span>'}</td>` +
-        `<td class="num">${fmtInt(r.stock)}</td><td>${r.notes.length ? r.notes.map((n) => `<div>${n}</div>`).join('') : '<span class="ok">rien à signaler</span>'}</td>` +
+        `<td class="num">${fmtInt(r.stock)}</td>` +
         `<td><button class="link-btn" data-pole-map="${i}" type="button">Carte</button> · <button class="link-btn" data-pole-3d="${i}" type="button">3D</button></td></tr>`;
-    }).join('') || '<tr><td colspan="11" class="muted">Aucun pôle détecté.</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="muted">Aucun pôle détecté.</td></tr>';
     $$('[data-pole-map]').forEach((b) => b.addEventListener('click', () => {
       const r = rows[+b.getAttribute('data-pole-map')];
       window.MapView.fitWorld([[r.bbox[0], r.bbox[1]], [r.bbox[2], r.bbox[3]]]); gotoMap();
@@ -944,10 +964,10 @@ window.Analysis = (function () {
     const totalPower = list.reduce((a, r) => a + r.machines * r.r.powerMW * powMult, 0);
     const rawRows = [...raw.entries()].sort((a, b) => b[1] - a[1]);
     $('#plan-kpis').innerHTML = [
-      kpi({ label: 'Objectif', value: fmt(rate, 0), unit: itemOf(target).u, color: '#ff8a1f', glow: 'rgba(255,138,31,.25)', sub: `${esc(rec.name)}` }),
-      kpi({ label: 'Machines nécessaires', value: fmt(totalMachines, 1), color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', sub: `${list.length} étage${list.length > 1 ? 's' : ''} de production${oc ? ' · surcadencées à 250 %' : ''}` }),
-      kpi({ label: 'Puissance totale', value: fmtMW(totalPower)[0], unit: fmtMW(totalPower)[1], color: '#ffb347', glow: 'rgba(255,179,71,.25)', sub: `soit ${fmt(100 * totalPower / Math.max(1, S.balanceMW), 1)} % de la marge actuelle du réseau` }),
-      kpi({ label: 'Matières premières', value: fmtInt(rawRows.length), color: '#2ee6a6', glow: 'rgba(46,230,166,.2)', sub: rawRows.slice(0, 3).map(([i, v]) => `${fmtRate(v, itemOf(i).u)} de ${esc(itemOf(i).n)}`).join(' · ') || 'aucune' })
+      kpi({ label: 'Objectif', value: fmt(rate, 0), unit: itemOf(target).u, sub: `${esc(rec.name)}` }),
+      kpi({ label: 'Machines nécessaires', value: fmt(totalMachines, 1), sub: `${list.length} étage${list.length > 1 ? 's' : ''} de production${oc ? ' · surcadencées à 250 %' : ''}` }),
+      kpi({ label: 'Puissance totale', value: fmtMW(totalPower)[0], unit: fmtMW(totalPower)[1], sub: `soit ${fmt(100 * totalPower / Math.max(1, S.balanceMW), 1)} % de la marge actuelle du réseau` }),
+      kpi({ label: 'Matières premières', value: fmtInt(rawRows.length), sub: rawRows.slice(0, 3).map(([i, v]) => `${fmtRate(v, itemOf(i).u)} de ${esc(itemOf(i).n)}`).join(' · ') || 'aucune' })
     ].join('');
     const cell = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([i, v]) => `<span class="an-item">${icon(itemOf(i).ic, '', itemOf(i).n)} ${fmtRate(v, itemOf(i).u)}</span>`).join('');
     $('#plan-tbody').innerHTML = list.map((r) => `<tr><td>${r.level + 1}</td><td>${esc(r.r.name)}</td><td>${icon(r.r.machineIcon, '', r.r.machineName)} ${esc(r.r.machineName)}</td><td class="num"><b>${fmt(r.machines, 2)}</b><div class="muted an-small">soit ${Math.ceil(r.machines)} entière${Math.ceil(r.machines) > 1 ? 's' : ''}</div></td><td class="num">${fmt(r.machines * r.r.powerMW * powMult, 1)} MW</td><td>${cell(r.inputs)}</td><td>${cell(r.outputs)}</td></tr>`).join('') +
@@ -964,6 +984,7 @@ window.Analysis = (function () {
     flow = { focus: null, items: new Map(), producers: new Map(), consumers: new Map(), produced: new Map() };
     Object.assign(flow, flowIndex());
     cmp = { options: [], result: null };
+    window.App.renderOverviewStatus(overviewStatus());
     $('#diag-search').addEventListener('input', () => { if (diag) renderDiagTable(); });
     $('#diag-map').addEventListener('click', diagOnMap);
     $('#diag-3d').addEventListener('click', diagIn3D);
@@ -983,5 +1004,5 @@ window.Analysis = (function () {
   }
   function render(name) { const fn = TABS[name]; if (fn) try { fn(); } catch (err) { console.error('Analyse', name, err); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  return { init, render, traceOnMap, traceIn3D, issueMarks, diagIssues: () => computeDiag().issues };
+  return { init, render, openIssue, traceOnMap, traceIn3D, issueMarks, diagIssues: () => computeDiag().issues };
 })();
