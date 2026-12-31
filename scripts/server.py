@@ -225,7 +225,7 @@ def run_extraction_inprocess(save_path: Path, source_name: str | None = None, ou
         with contextlib.redirect_stdout(buf):
             mod = importlib.import_module("extract_dashboard")
             generated = datetime.now().astimezone().isoformat(timespec="seconds")
-            mod.build_dashboard(Path(save_path), mod.DEFAULT_DOCS, generated, None, source_name=source_name,
+            mod.build_dashboard(Path(save_path), mod.find_docs_dir(), generated, None, source_name=source_name,
                                 out_dir=Path(out_dir) if out_dir else None)
         return True, buf.getvalue()
     except Exception as exc:
@@ -242,6 +242,10 @@ def classify_import_error(log: str) -> tuple[str, str]:
         if line and not line.startswith("File ") and not line.startswith("Traceback") and not line.startswith("~~~") and not line.startswith("^"):
             detail = line[:240]
             break
+    if "fichiers docs du jeu introuvables" in low:
+        return ("Les fichiers du jeu nécessaires à l'analyse (recettes, objets) sont introuvables. Installez Satisfactory sur cet "
+                "ordinateur ou vérifiez ses fichiers dans Steam ou Epic. S'il est ailleurs, indiquez son dossier "
+                "CommunityResources\\Docs dans la variable d'environnement SATISFACTORY_DOCS.", detail)
     if "unknown saveheaderversion" in low or "saveheader" in low or "unknown save version" in low:
         return ("Ce fichier n'est pas une sauvegarde Satisfactory valide : son en-tête n'est pas reconnu. "
                 "Il s'agit probablement d'un fichier d'un autre jeu renommé en .sav, ou d'un fichier corrompu.", detail)

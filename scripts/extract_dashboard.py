@@ -36,6 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "scripts" / "libs") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts" / "libs"))
+from game_docs import find_docs_dir
 try:
     import satisfactory_save
 except ImportError as exc:  # pragma: no cover
@@ -53,7 +54,6 @@ def find_default_save() -> Path | None:
 
 
 DEFAULT_SAVE = find_default_save() or Path("save.sav")
-DEFAULT_DOCS = Path(r"C:\Program Files (x86)\Steam\steamapps\common\Satisfactory\CommunityResources\Docs")
 
 # ---------------------------------------------------------------------------
 # Referentiels metier
@@ -2264,13 +2264,13 @@ def build_dashboard(save_path: Path, docs_dir: Path, generated_at: str, extracto
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Extrait les donnees du dashboard Satisfactory.")
     ap.add_argument("--save", default=str(DEFAULT_SAVE), help="sauvegarde .sav")
-    ap.add_argument("--docs", default=str(DEFAULT_DOCS), help="dossier Docs du jeu")
+    ap.add_argument("--docs", default=None, help="dossier Docs du jeu (defaut : cherche dans Steam et Epic)")
     ap.add_argument("--extractor", default=None, help="executable extract_tool.exe pour extraire les icones manquantes")
     ap.add_argument("--source-name", default=None, help="nom affiche de la sauvegarde source (si le fichier est stocke sous un autre nom)")
     ap.add_argument("--out-dir", default=None, help="dossier de sortie pour dashboard-data.js/.json (defaut : assets/data)")
     ns = ap.parse_args(argv)
     generated_at = _dt.datetime.now().astimezone().isoformat(timespec="seconds")
-    build_dashboard(Path(ns.save), Path(ns.docs), generated_at, ns.extractor, source_name=ns.source_name,
+    build_dashboard(Path(ns.save), Path(ns.docs) if ns.docs else find_docs_dir(), generated_at, ns.extractor, source_name=ns.source_name,
                     out_dir=Path(ns.out_dir) if ns.out_dir else None)
 
 
