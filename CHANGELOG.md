@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.2.0 — Redesigned interface, reliable Compare, game found on any drive
 
 - Redesigned interface: side menu in four groups so all 12 sections are visible, one strip of aligned key figures, simpler tables, larger game icons, no more gradients or glows. Each colour has one meaning: orange for production, blue for consumption, green for running, red for stopped.
 - Overview: factory map with the state of every machine, stopped machines per hub, and a "To fix" list that opens Diagnostics on the right filter.
@@ -8,7 +8,11 @@
 - Diagnostics: checks with nothing to report are grouped on one line, and each problem has the same name everywhere.
 - Removed figures that were hard-coded for one save (uranium waste, component and machine counts), and the "key takeaways" panel that relied on some of them.
 - Lighter tables: category (Power), recipe consumption and summary (Hubs), position and location count (Inventory) and active generators (Simulator) columns removed.
+- Compare: modified machines are now listed, foundations and walls no longer show up as false differences, and buildings stacked on several floors are told apart.
+- The game is found in any Steam library or Epic install. If its `Docs` folder is missing, the import says so; `SATISFACTORY_DOCS` can point to it.
+- Accounts without access to Overview open on their first allowed panel instead of an empty page.
 - Fixed translated interfaces switching back to French when the page updated.
+- The release archive now includes the English launch scripts.
 
 ## v2.1.3 — Privacy cleanup, pinned tunnel client, complete interface dictionary
 

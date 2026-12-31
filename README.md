@@ -154,7 +154,8 @@ python -m pip install pyinstaller
 python -m PyInstaller --noconfirm --clean --name NarvaloServer --noconsole --onedir `
   --add-data "assets/img;assets/img" --add-data "assets/css;assets/css" --add-data "assets/js;assets/js" `
   --add-data "assets/vendor;assets/vendor" --add-data "index.html;." `
-  --add-data "scripts/extract_dashboard.py;scripts" --add-data "scripts/libs;scripts/libs" `
+  --add-data "scripts/extract_dashboard.py;scripts" --add-data "scripts/game_docs.py;scripts" `
+  --add-data "scripts/libs;scripts/libs" `
   scripts/server.py
 
 # native launcher (C# WinForms + WebView2, self-contained)
