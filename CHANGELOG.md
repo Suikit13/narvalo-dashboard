@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.1.2 — Security fixes (pull request #1, thanks AcnoLite)
 
 - Security: stricter checks on data received from remote dashboards, on public requests, on accounts and on share codes. Updating is recommended.
 - Share codes belong to the account that created them; codes from earlier versions are managed by application administrators. Deleting an account removes its codes; codes left by already deleted accounts are removed at startup.
