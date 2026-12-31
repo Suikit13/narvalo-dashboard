@@ -267,7 +267,12 @@
     'Reliée à': { en: 'Linked to', es: 'Conectada con', de: 'Verbunden mit' },
     'Référence': { en: 'Reference', es: 'Referencia', de: 'Referenz' },
     'Comparée': { en: 'Compared', es: 'Comparada', de: 'Verglichen' },
-    'Données lues dans la save, sans rien envoyer en ligne.': { en: 'Read from the save, nothing is sent online.', es: 'Datos leídos de la partida, sin enviar nada en línea.', de: 'Aus dem Spielstand gelesen, nichts wird online gesendet.' }
+    'Données lues dans la save, sans rien envoyer en ligne.': { en: 'Read from the save, nothing is sent online.', es: 'Datos leídos de la partida, sin enviar nada en línea.', de: 'Aus dem Spielstand gelesen, nichts wird online gesendet.' },
+    // Mêmes textes avec l'autre apostrophe
+    "Vue d'ensemble": { en: 'Overview', es: 'Resumen', de: 'Übersicht' },
+    "Connectez-vous avec votre compte. L'administrateur de l'application ouvre tous les panneaux ; un compte normal accède à son panel ou à celui qu'il a rejoint.": { en: 'Log in with your account. The application administrator opens every panel; a normal account accesses its own panel or one it has joined.', es: 'Inicia sesión con tu cuenta. El administrador de la aplicación abre todos los paneles; una cuenta normal accede a su panel o a uno al que se ha unido.', de: 'Melde dich mit deinem Konto an. Der Anwendungsadministrator sieht alle Panels; ein normales Konto sieht sein eigenes Panel oder eines, dem es beigetreten ist.' },
+    "Un compte normal vous donne accès au dashboard. Pour partager votre propre panel, générez ensuite un code dans « Partage » : vous en devenez administrateur (sans être administrateur de l'application).": { en: 'A normal account gives you access to the dashboard. To share your own panel, generate a code in "Sharing": you become its administrator (without becoming an application administrator).', es: 'Una cuenta normal te da acceso al panel. Para compartir tu propio panel, genera un código en «Compartir»: te conviertes en su administrador (sin ser administrador de la aplicación).', de: 'Ein normales Konto gibt dir Zugriff auf das Dashboard. Um dein eigenes Panel zu teilen, erzeuge einen Code unter „Teilen“: Du wirst dessen Administrator (ohne Anwendungsadministrator zu sein).' },
+    "À l’arrêt": { en: 'Stopped', es: 'Parada', de: 'Steht still' }
   });
   var lang = 'fr';
   try { lang = localStorage.getItem('narvalo-lang') || 'fr'; } catch (_) { /* stockage indisponible */ }
