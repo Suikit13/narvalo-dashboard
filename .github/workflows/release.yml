@@ -19,7 +19,7 @@ jobs:
           version="${GITHUB_REF_NAME}"
           staging="Narvalo-Dashboard-$version"
           mkdir -p "$staging/tools" "$staging/data/saves"
-          cp index.html README.md CHANGELOG.md "Ouvrir le dashboard.bat" "Ouvrir le dashboard (public).bat" "$staging"
+          cp index.html README.md CHANGELOG.md "Ouvrir le dashboard.bat" "Ouvrir le dashboard (public).bat" "Open dashboard.bat" "Open dashboard (public).bat" "$staging"
           cp -r assets scripts "$staging"
           # aucune donnée de sauvegarde n'est publiée : le serveur la régénère depuis le dossier de sauvegardes du jeu
           rm -f "$staging"/assets/data/dashboard-data.js "$staging"/assets/data/dashboard-data.json
