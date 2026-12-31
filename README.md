@@ -18,8 +18,8 @@ login screen).
 
 | Tab | Content |
 |---|---|
-| **Overview** | Key figures (power production, consumption, balance, storage), power mix, top consumers, machine categories, detected industrial hubs. |
-| **Power** | Output, current input, min–max potential input, balance, usage rate, storage, sources, categories, per-machine-type table with sorting/filtering/search, min–max per machine and totals. |
+| **Overview** | Running and stopped machines, power used, batteries, factory map with the state of every machine and stopped machines per hub, list of problems to fix, main power sources and consumers, hubs. |
+| **Power** | Usage rate, free power, active generators, storage, production / consumption / full-load comparison, sources, categories, per-machine-type table with sorting/filtering/search, min–max per machine and totals. |
 | **Resources** | Solid and fluid rates, adaptive top consumption, consumption per resource, generator fuels and water, active recipe details. |
 | **Builds map** | Game map with every building, belts, pipes, rails, cables; toggleable layers, search and filters, auto-detected industrial hubs, **Trains** animation button (trains travel along rails, station to station, following their timetables), 3D zone selection (rectangle tool), diagnostics overlay. |
 | **Diagnostics** | Machines stopped, partially producing, without recipe, generators stopped or out of fuel; unconnected inputs/outputs, outputs ending on a dead-end belt, estimated under-supply and over-production, full storages, power circuits; colour coded markers on map and 3D; ranked recommendations. |
@@ -28,8 +28,8 @@ login screen).
 | **Trains & drones** | Stations, timetables, locomotives, wagons, self-driving trains, signals, drone links and unlinked stations; lines drawn on the map. |
 | **Planner** | Target output for any recipe: machines per stage, total power, raw resources to extract, 250 % overclocking option. |
 | **Compare** | Two saves side by side: power, added/removed/modified machines, other buildings, belt and pipe lengths, production and consumption changes, hub changes; presets "second-to-last → last" and "first → last" for the followed session; map overlay. |
-| **Inventory** | Search "where are my iron plates?": total stock, storage locations (containers, tanks, wagons, drone stations, machine buffers, generator fuel) with hub and position, reserves per resource (fuel, no consumer), reserves per hub. |
-| **Industrial hubs** | Ranking of hubs: machines active/total, recipe production/consumption, consumed/produced power, idle machines, imported resources, local surplus, storage, quick notes. |
+| **Inventory** | Search "where are my iron plates?": total stock, storage locations (containers, tanks, wagons, drone stations, machine buffers, generator fuel) with hub and map link, reserves per resource (fuel, no consumer), reserves per hub. |
+| **Industrial hubs** | Ranking of hubs: machines active/total, recipe production, consumed/produced power, idle machines, imported resources, local surplus, storage. |
 
 ### 3D factory view
 
