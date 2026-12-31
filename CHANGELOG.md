@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Redesigned interface: side menu in four groups so all 12 sections are visible, one strip of aligned key figures, simpler tables, larger game icons, no more gradients or glows. Each colour has one meaning: orange for production, blue for consumption, green for running, red for stopped.
+- Overview: factory map with the state of every machine, stopped machines per hub, and a "To fix" list that opens Diagnostics on the right filter.
+- Power: one comparison of production, consumption and full-load demand replaces the donuts and repeated figures.
+- Diagnostics: checks with nothing to report are grouped on one line, and each problem has the same name everywhere.
+- Removed figures that were hard-coded for one save (uranium waste, component and machine counts), and the "key takeaways" panel that relied on some of them.
+- Lighter tables: category (Power), recipe consumption and summary (Hubs), position and location count (Inventory) and active generators (Simulator) columns removed.
+- Fixed translated interfaces switching back to French when the page updated.
+
 ## v2.1.3 — Privacy cleanup, pinned tunnel client, complete interface dictionary
 
 - Removed the author's personal Windows paths and Steam ID from `extract_dashboard.py`; the default save is detected from `%LOCALAPPDATA%\FactoryGame\Saved\SaveGames`.

@@ -36,11 +36,6 @@
   const pct = (n, d = 1) => fmt(n, d) + '\u00a0%';
   const NBSP = '\u00a0';
 
-  function gwParts(mw) {
-    if (!isFinite(mw)) return { val: '—', unit: 'MW' };
-    if (Math.abs(mw) >= 1000) return { val: fmt(mw / 1000, 2), unit: 'GW' };
-    return { val: fmt(mw, 1), unit: 'MW' };
-  }
   function fmtGW(mw, d = 2) {
     return Math.abs(mw) >= 1000 ? fmt(mw / 1000, d) + NBSP + 'GW' : fmt(mw, 1) + NBSP + 'MW';
   }
@@ -61,121 +56,32 @@
     return `<img class="${cls || 'cell-ico'}" src="${ICON_BASE}${encodeURIComponent(file)}" alt="" loading="lazy" onerror="this.classList.add('is-missing')">`;
   }
 
-  const CAT_COLORS = D.categories.colors;
   const CAT_LABELS = D.categories.labels;
 
   /* ------------------------------------------------------------------------
      Petits composants HTML
      ------------------------------------------------------------------------ */
-  function animateBars(root) {
-    const scope = root || document;
-    const els = $$('[data-w]', scope);
-    if (!els.length) return;
-    els.forEach((el) => { el.style.transition = 'none'; el.style.width = '0%'; });
-    void (scope.offsetWidth || document.body.offsetWidth);
-    requestAnimationFrame(() => {
-      els.forEach((el, i) => {
-        const delay = Math.min(420, i * 28);
-        el.style.transition = `width .9s cubic-bezier(.2,.8,.2,1) ${delay}ms`;
-        el.style.width = el.getAttribute('data-w');
-      });
-    });
-  }
-
-  function animateDonutSvg(svg) {
-    if (!svg) return;
-    const segs = $$('.donut-seg', svg);
-    if (!segs.length) return;
-    svg.classList.remove('is-drawn');
-    segs.forEach((c) => {
-      c.style.transition = 'none';
-      c.style.strokeDasharray = `0 ${c.getAttribute('data-c')}`;
-      c.style.strokeDashoffset = c.getAttribute('data-off');
-    });
-    void svg.getBoundingClientRect();
-    requestAnimationFrame(() => {
-      svg.classList.add('is-drawn');
-      segs.forEach((c, i) => {
-        const delay = i * 95;
-        c.style.transition = `stroke-dasharray 1.05s cubic-bezier(.2,.8,.2,1) ${delay}ms, opacity .18s ease, stroke-width .18s ease`;
-        c.style.strokeDasharray = c.getAttribute('data-dash');
-      });
-    });
-  }
-
-  function replayAnimations(root) {
-    if (!root) return;
-    animateBars(root);
-    $$('.donut-svg', root).forEach((svg) => animateDonutSvg(svg));
-  }
-
-  function donut(container, segments, center, opts) {
-    opts = opts || {};
-    const size = 192, c = 96, r = 67, sw = 21;
-    const C = 2 * Math.PI * r;
-    const total = segments.reduce((a, s) => a + Math.max(0, s.value), 0) || 1;
-    const gap = segments.filter((s) => s.value > 0).length > 1 ? 2.6 : 0;
-    let off = 0;
-    let circles = '';
-    segments.forEach((s, i) => {
-      if (!(s.value > 0)) return;
-      const frac = s.value / total;
-      const len = Math.max(0.6, frac * C - gap);
-      const dash = `${len.toFixed(2)} ${(C - len).toFixed(2)}`;
-      circles += `<circle class="donut-seg" cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${esc(s.color)}" stroke-width="${sw}" ` +
-        `stroke-dasharray="0 ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" ` +
-        `data-i="${i}" data-dash="${dash}" data-off="${(-off).toFixed(2)}" data-c="${C.toFixed(2)}" ` +
-        `style="color:${esc(s.color)};transition:none"><title>${esc(s.name)} : ${esc(s.legend || s.display || s.value)}</title></circle>`;
-      off += frac * C;
-    });
-    const centerDisplay = center.display || '';
-    const centerLabel = center.label || '';
-    container.innerHTML =
-      `<svg class="donut-svg" viewBox="0 0 192 192" role="img" aria-label="${esc(opts.aria || centerLabel)}">` +
-      `<circle class="donut-track" cx="${c}" cy="${c}" r="${r}" fill="none" stroke-width="${sw}"></circle>` +
-      `<g transform="rotate(-90 ${c} ${c})">${circles}</g>` +
-      `<text class="donut-center-val" data-donut-val x="${c}" y="${c + 4}" text-anchor="middle" font-size="${center.fontSize || 22}">${esc(centerDisplay)}</text>` +
-      `<text class="donut-center-lab" data-donut-lab x="${c}" y="${c + 23}" text-anchor="middle">${esc(centerLabel)}</text>` +
-      `</svg>`;
-    const valEl = $('[data-donut-val]', container);
-    const labEl = $('[data-donut-lab]', container);
-    $$('.donut-seg', container).forEach((el) => {
-      const seg = segments[+el.getAttribute('data-i')];
-      el.addEventListener('mouseenter', () => {
-        valEl.textContent = seg.display || seg.legend || '';
-        labEl.textContent = (seg.short || seg.name || '').toUpperCase().slice(0, 26);
-      });
-      el.addEventListener('mouseleave', () => {
-        valEl.textContent = centerDisplay;
-        labEl.textContent = centerLabel;
-      });
-    });
-    // anime immédiatement si le camembert est visible ; sinon l'animation sera rejouée à l'ouverture de l'onglet
-    if (container.offsetParent !== null) requestAnimationFrame(() => animateDonutSvg($('.donut-svg', container)));
-  }
-
-  function legendList(container, items) {
-    container.innerHTML = items.map((it) =>
-      `<div class="legend-item">` +
-      (it.icon ? icon(it.icon, 'legend-ico') : `<span class="legend-dot" style="background:${esc(it.color)};color:${esc(it.color)}"></span>`) +
-      `<span class="legend-name">${esc(it.name)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>` +
-      `<span class="legend-val">${it.value || ''}${it.extra ? `<em>${it.extra}</em>` : ''}</span>` +
-      `</div>`
-    ).join('');
-  }
-
   function barRow(o) {
     const w = Math.max(0, Math.min(100, o.width || 0));
-    return `<div class="bar-row">` +
-      `<div class="bar-top">` +
-      (o.rank != null ? `<span class="bar-rank">${String(o.rank + 1).padStart(2, '0')}</span>` : '') +
+    return `<div class="bar-row"${o.title ? ` title="${esc(o.title)}"` : ''}>` +
       (o.icon ? icon(o.icon, 'bar-ico') : '') +
-      `<span class="bar-name">${esc(o.name)}${o.small ? `<small>${esc(o.small)}</small>` : ''}</span>` +
-      `<span class="bar-val">${o.valueHtml || `<strong>${fmt(o.value, o.digits == null ? 0 : o.digits)}</strong>${o.unit ? ' ' + esc(o.unit) : ''}`}</span>` +
-      `</div>` +
-      `<div class="bar-track"><span class="bar-fill" data-w="${w.toFixed(1)}%" style="--bar-color:${esc(o.color || '#ff8a1f')}"></span></div>` +
-      (o.sub ? `<div class="bar-sub">${o.sub}</div>` : '') +
-      `</div>`;
+      `<span class="bar-name">${esc(o.name)}</span><span class="bar-val">${o.valueHtml}</span>` +
+      `<div class="bar-track"><i class="${o.cls || 'is-use'}" style="width:${w.toFixed(1)}%"></i></div></div>`;
+  }
+
+  // Liste classée : la plus grande valeur remplit la barre. cls : is-prod (production), is-use (consommation)
+  function powerBars(rows, totalMW, cls) {
+    const max = rows.length ? rows[0].mw : 1;
+    return rows.map((r) => barRow({
+      icon: r.icon, name: r.name, cls, width: r.mw / max * 100, valueHtml: fmtGW(r.mw, 1),
+      title: `${r.name} : ${fmtGW(r.mw, 2)} (${pct(totalMW ? r.mw / totalMW * 100 : 0, 1)})`
+    })).join('');
+  }
+
+  // Production et consommation sur la même échelle
+  function balanceBars(rows) {
+    const max = Math.max(1, ...rows.map((r) => r.mw));
+    return rows.map((r) => `<span>${r.label}</span><div class="balance-track"><i class="${r.cls}" style="width:${(r.mw / max * 100).toFixed(1)}%"></i></div><strong class="num">${fmtGW(r.mw, 1)}</strong>`).join('');
   }
 
   function statusOf(info) {
@@ -192,15 +98,10 @@
      En-tête / méta
      ------------------------------------------------------------------------ */
   function renderHeader() {
-    const parts = [`Sauvegarde « ${D.meta.saveName} »`];
-    if (D.meta.blenderProject) parts.push(D.meta.blenderProject);
-    parts.push(`instantané du ${formatDate(D.meta.saveDate)}`);
-    $('#save-subtitle').textContent = parts.join(' · ');
-    $('#meta-version').textContent = `v${D.meta.saveVersion} · build ${D.meta.buildVersion}`;
-    $('#meta-playtime').textContent = `${fmt(D.meta.playHours, 1)}${NBSP}h de jeu`;
-    $('#meta-date').textContent = formatDate(D.meta.saveDate);
-    $('#foot-save').textContent = D.meta.sourceFile;
-    document.title = `${D.meta.sessionName || D.meta.saveName} · Dashboard d'usine — Satisfactory`;
+    const name = D.meta.sessionName || D.meta.saveName;
+    $('#save-subtitle').textContent = `${name}, sauvegarde du ${formatDate(D.meta.saveDate)}`;
+    $('#foot-save').textContent = `${D.meta.sourceFile} · ${fmt(D.meta.playHours, 1)}${NBSP}h de jeu · v${D.meta.saveVersion}, build ${D.meta.buildVersion}`;
+    document.title = `${name} · Dashboard d'usine — Satisfactory`;
   }
   function formatDate(s) {
     if (!s) return '—';
@@ -213,136 +114,111 @@
   /* ------------------------------------------------------------------------
      KPIs réutilisables
      ------------------------------------------------------------------------ */
-  const ICO = {
-    bolt: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M13.2 2 4.6 13.4h6L9.6 22l9.8-12.4h-6.6L13.2 2Z" fill="currentColor"/></svg>',
-    plug: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M8 2v5H6a2 2 0 0 0-2 2v2a6 6 0 0 0 5 5.9V22h2v-5.1A6 6 0 0 0 16 11V9a2 2 0 0 0-2-2h-2V2H8Zm8 0v5h-2v2h2a0 0 0 0 0 0 0v0H8V9h2V7H8V2h8Z" fill="currentColor"/></svg>',
-    scale: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3v18M5 6h14M5 6 2 13h6L5 6Zm14 0-3 7h6l-3-7ZM8 21h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    gauge: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0h-2.2a5.8 5.8 0 1 0-11.6 0H4Zm7.2-5.4 4.4-2.6-2.7 4.5a1.4 1.4 0 1 1-1.7-1.9Z" fill="currentColor"/></svg>',
-    battery: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 8h13a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm16 2h1.5v4H20v-4ZM9 9.5 6.5 13H9l-.7 3L12 11.5H9.4L9 9.5Z" fill="currentColor"/></svg>',
-    cube: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.2 21 7v10l-9 4.8L3 17V7l9-4.8Zm0 2.3L6 7.8v7.9l6 3.2 6-3.2V7.8l-6-3.3Z" fill="currentColor"/></svg>',
-    solid: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Zm-9 8 9 5 9-5v3l-9 5-9-5v-3Zm0 5 9 5 9-5v3l-9 5-9-5v-3Z" fill="currentColor"/></svg>',
-    fluid: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.5c3.2 3.8 6 7.2 6 10.8a6 6 0 0 1-12 0c0-3.6 2.8-7 6-10.8Zm-3 11.2a3 3 0 0 0 3 3v-1.8a1.2 1.2 0 0 1-1.2-1.2H9Z" fill="currentColor"/></svg>',
-    gear: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.4c.6.2 1.2.5 1.7.9l2.3-.8 1.7 2.9-1.8 1.7c.1.6.1 1.2 0 1.8l1.8 1.7-1.7 2.9-2.3-.8c-.5.4-1.1.7-1.7.9l-.5 2.4h-3.4l-.5-2.4c-.6-.2-1.2-.5-1.7-.9l-2.3.8-1.7-2.9 1.8-1.7a7 7 0 0 1 0-1.8L4.1 7.4l1.7-2.9 2.3.8c.5-.4 1.1-.7 1.7-.9l.5-2.4ZM12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z" fill="currentColor"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M12 2.2c-3.9 0-7 3-7 6.8 0 5 7 12.8 7 12.8s7-7.8 7-12.8c0-3.8-3.1-6.8-7-6.8Zm0 9.4a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4Z" fill="currentColor"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Zm0 2a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm-1 2.5v5.6l4.2 2.5 1-1.6-3.2-1.9V7H11Z" fill="currentColor"/></svg>',
-    waste: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-.8 12.1a1 1 0 0 1-1 .9H7.8a1 1 0 0 1-1-.9L6 9Zm4 2v8h2v-8h-2Zm4 0v8h2v-8h-2Z" fill="currentColor"/></svg>',
-    peak: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2.5 22.5 20.5H1.5L12 2.5Zm-1.1 6.3v5.8h2.2V8.8h-2.2Zm0 7.4v2.2h2.2v-2.2h-2.2Z" fill="currentColor"/></svg>'
-  };
+  const PIN_ICON = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M12 2.2c-3.9 0-7 3-7 6.8 0 5 7 12.8 7 12.8s7-7.8 7-12.8c0-3.8-3.1-6.8-7-6.8Zm0 9.4a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4Z" fill="currentColor"/></svg>';
 
   function kpiCard(o) {
-    const meter = o.meter != null
-      ? `<div class="kpi-meter"><i data-w="${Math.max(0, Math.min(100, o.meter)).toFixed(1)}%"></i></div>`
-      : '';
-    return `<div class="kpi-card ${o.cls || ''}" style="--kpi-color:${o.color};--kpi-glow:${o.glow || 'rgba(255,138,31,.2)'}">` +
-      `<div class="kpi-top"><span class="kpi-label">${esc(o.label)}</span><span class="kpi-ico">${o.icon || ICO.bolt}</span></div>` +
-      `<div class="kpi-value"><span class="val">${o.value}</span>${o.unit ? `<span class="unit">${esc(o.unit)}</span>` : ''}</div>` +
-      `<div class="kpi-sub">${o.sub || ''}</div>${meter}</div>`;
+    const tag = o.goto ? 'button' : 'div';
+    return `<${tag} class="kpi-card"${o.goto ? ` type="button" data-goto="${o.goto}"` : ''}>` +
+      `<span class="kpi-label">${esc(o.label)}</span>` +
+      `<span class="kpi-value${o.bad ? ' is-bad' : ''}"><span class="val">${o.value}</span>${o.unit ? `<span class="unit">${esc(o.unit)}</span>` : ''}</span>` +
+      `<span class="kpi-sub">${o.sub || ''}</span></${tag}>`;
   }
 
+  const batteryKpi = () => ({ label: 'Batteries', value: fmt(S.batteryChargePct, 0), unit: '%', sub: `${fmt(S.batteryMWh, 0)} MWh <span>stockés</span>` });
   /* ========================================================================
      VUE D'ENSEMBLE
      ======================================================================== */
   function renderOverview() {
-    const prod = gwParts(S.productionMW);
-    const cons = gwParts(S.consumptionMW);
-    const bal = gwParts(Math.abs(S.balanceMW));
-    const kpis = [
-      {
-        label: 'Production électrique', value: prod.val, unit: prod.unit, color: '#ff8a1f', glow: 'rgba(255,138,31,.25)', icon: ICO.bolt, meter: 100,
-        sub: `<strong>${esc(E.sources.length)} sources</strong> · ${esc(S.generatorActive)} générateurs actifs sur ${esc(S.generatorCount)}`
-      },
-      {
-        label: 'Consommation de l\u2019usine', value: cons.val, unit: cons.unit, color: '#3fb8ff', glow: 'rgba(63,184,255,.25)', icon: ICO.plug, meter: S.usagePct,
-        sub: `<strong>${fmtInt(S.consumerActive)}</strong> consommateurs actifs sur ${fmtInt(S.consumerCount)}`
-      },
-      {
-        label: 'Bilan de puissance', value: (S.balanceMW >= 0 ? '+' : '−') + bal.val, unit: bal.unit, color: '#2ee6a6', glow: 'rgba(46,230,166,.22)', icon: ICO.scale, meter: 100 - S.usagePct,
-        sub: `Marge de <strong>${pct(100 - S.usagePct)}</strong> · taux d\u2019utilisation ${pct(S.usagePct)}`
-      },
-      {
-        label: 'Stockage sur batteries', value: fmt(S.batteryMWh / 1000, 2), unit: 'GWh', color: '#a78bfa', glow: 'rgba(167,139,250,.25)', icon: ICO.battery, meter: S.batteryChargePct,
-        sub: `<strong>${esc(S.batteryCount)} batteries</strong> · charge ${pct(S.batteryChargePct)}`
+    $('#ov-balance').innerHTML = balanceBars([
+      { label: 'Production', mw: S.productionMW, cls: 'is-prod' },
+      { label: 'Consommation', mw: S.consumptionMW, cls: 'is-use' }
+    ]);
+    $('#ov-sources').innerHTML = powerBars(activeSources().slice(0, 5), S.productionMW, 'is-prod');
+    $('#ov-consumers').innerHTML = powerBars(E.consumers.slice(0, 5).map((c) => ({ name: c.name, icon: c.icon, mw: c.totalInput })), S.consumptionMW, 'is-use');
+
+    const poles = ZONES.map((z, i) => ({ ...z, i, stopped: z.machines - z.activeMachines })).sort((a, b) => b.stopped - a.stopped);
+    $('#ov-poles').innerHTML = poles.map((z) =>
+      `<tr><td><button class="row-link" type="button" data-zone="${z.i}">${esc(z.name.replace(' · ', ', '))}</button></td>` +
+      `<td class="col-bar"><div class="bar-track"><i class="is-on" style="width:${(z.machines ? z.activeMachines / z.machines * 100 : 0).toFixed(1)}%"></i></div></td>` +
+      `<td class="num">${fmtInt(z.machines)}</td><td class="num">${fmtInt(z.stopped)}</td><td class="num col-extra">${fmtGW(z.powerMW, 1)}</td></tr>`
+    ).join('') || '<tr><td colspan="5" class="muted">Aucun pôle industriel détecté dans cette sauvegarde.</td></tr>';
+    initOverviewMap(poles);
+    $('#tab-overview').addEventListener('click', (e) => {
+      const zone = e.target.closest('[data-zone]');
+      if (zone) goToCluster(+zone.getAttribute('data-zone'));
+    });
+  }
+  const activeSources = () => E.sources.filter((s) => s.totalOutput > 0).map((s) => ({ name: s.name, icon: s.icon, mw: s.totalOutput }));
+
+  // État des machines : appelé par analysis.js, qui porte les règles du diagnostic
+  function renderOverviewStatus(st) {
+    const deficit = S.balanceMW < 0;
+    $('#ov-kpis').innerHTML = [
+      { label: 'Machines en marche', value: fmtInt(st.active), unit: `/ ${fmtInt(st.machines)}`, sub: `${pct(st.machines ? st.active / st.machines * 100 : 0, 0)} <span>du parc</span>` },
+      { label: 'Machines à l\u2019arrêt', value: fmtInt(st.stopped), bad: st.stopped > 0, goto: 'diag', sub: st.stopped ? 'Voir lesquelles' : 'Tout tourne' },
+      { label: 'Courant utilisé', value: fmt(S.usagePct, 0), unit: '%', bad: deficit, goto: 'power', sub: `${fmtGW(Math.abs(S.balanceMW), 1)} <span>${deficit ? 'de déficit' : 'encore libres'}</span>` },
+      batteryKpi()
+    ].map(kpiCard).join('');
+    $('#ov-todo').innerHTML = st.todo.map((t) =>
+      `<button class="todo" type="button" data-issue="${t.kind}"><b>${fmtInt(t.count)}</b><span><span>${t.label}</span><small>${t.hint}</small></span></button>`
+    ).join('') || '<p class="muted">Rien à signaler, tout tourne.</p>';
+    const badge = $('#diag-count');
+    badge.hidden = !st.stopped;
+    badge.textContent = fmtInt(st.stopped);
+    $$('#ov-kpis [data-goto]').forEach((b) => b.addEventListener('click', () => showTab(b.getAttribute('data-goto'))));
+    $$('#ov-todo [data-issue]').forEach((b) => b.addEventListener('click', () => window.Analysis.openIssue(b.getAttribute('data-issue'))));
+  }
+
+  // Vignette de la carte : fondations, machines en marche ou à l'arrêt, étiquettes par pôle
+  function initOverviewMap(poles) {
+    const host = $('#ov-map'), canvas = $('canvas', host), img = new Image();
+    const [x0, x1, y0, y1] = M.extent;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const draw = () => {
+      const W = host.clientWidth, H = host.clientHeight, dpr = window.devicePixelRatio || 1;
+      if (!W || !H) return;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      const g = canvas.getContext('2d');
+      g.scale(dpr, dpr);
+      const boxes = poles.length ? poles.map((z) => z.bbox) : [[x0, y0, x1, y1]];
+      const [bx0, by0, bx1, by1] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
+      const EDGE = 60; // bords de la capture d'écran du jeu, à ne pas montrer
+      const k = Math.max(Math.min((W - 90) / Math.max(1, bx1 - bx0), (H - 70) / Math.max(1, by1 - by0), 1), W / (x1 - x0 - EDGE));
+      const cx = clamp((bx0 + bx1) / 2, x0 + EDGE + W / 2 / k, x1 - W / 2 / k);
+      const cy = clamp((by0 + by1) / 2, y0 + H / 2 / k, y1 - EDGE - H / 2 / k);
+      const sx = (x) => W / 2 + (x - cx) * k, sy = (y) => H / 2 - (y - cy) * k;
+      if (img.naturalWidth) {
+        g.filter = 'brightness(.6) saturate(.85)';
+        g.drawImage(img, sx(x0), sy(y1), (x1 - x0) * k, (y1 - y0) * k);
+        g.filter = 'none';
       }
-    ];
-    $('#ov-kpis').innerHTML = kpis.map(kpiCard).join('');
-
-    // Mix de production
-    const mixSegs = E.sources.map((s) => ({
-      name: s.name, value: s.totalOutput, color: s.color,
-      display: `${fmt(s.totalOutput / 1000, 2)}${NBSP}GW`,
-      legend: `${fmt(s.totalOutput / 1000, 2)} GW (${pct(s.share)})`,
-    }));
-    donut($('#ov-mix-donut'), mixSegs, { display: `${fmt(S.productionMW / 1000, 2)}${NBSP}GW`, label: 'PRODUCTION' }, { aria: 'Mix de production électrique' });
-    $('#ov-sources-count').textContent = `${E.sources.length} sources`;
-    legendList($('#ov-mix-legend'), E.sources.map((s) => ({
-      name: s.name, icon: s.icon, color: s.color,
-      sub: `${s.active}/${s.count} actifs`,
-      value: `${fmt(s.totalOutput / 1000, 2)}${NBSP}GW`, extra: pct(s.share, 1)
-    })));
-
-    // Top 10 consommateurs
-    const top = E.consumers.slice(0, 10);
-    const maxC = top.length ? top[0].totalInput : 1;
-    $('#ov-top-consumers').innerHTML = top.map((r, i) => barRow({
-      rank: i, icon: r.icon, name: r.name, small: `${r.count} mach.`,
-      valueHtml: `<strong>${fmt(r.totalInput / 1000, 2)}</strong> GW <span class="muted">· ${pct(r.totalInput / E.totalConsumptionMW * 100, 1)}</span>`,
-      width: r.totalInput / maxC * 100, color: CAT_COLORS[r.category] || '#ff8a1f'
-    })).join('');
-
-    // Chiffres clés
-    const stats = [
-      { label: 'Machines de transformation', sub: 'en production', val: `${fmtInt(S.activeRecipeMachines)} <em>/ ${fmtInt(S.transformTotal)}</em>` },
-      { label: 'Ressources consommées', sub: 'débits suivis', val: `${esc(S.resourcesConsumed)} <em>ressources</em>` },
-      { label: 'Recettes actives', sub: 'lignes machine × recette', val: `${esc(S.activeRecipeLines)} <em>lignes</em>` },
-      { label: 'Constructions cartographiées', sub: `${fmtInt(S.fixedBuildings)} fixes + ${fmtInt(S.lifts)} ascenseurs`, val: fmtInt(S.mapPoints) },
-      { label: 'Réseaux électriques', sub: 'circuits · câbles', val: `${esc(S.circuits)} <em>circuits</em> · ${fmtInt(S.wires)}` },
-      { label: 'Déchets d\u2019uranium', sub: 'sous-produit des 90 centrales', val: '2 250 <em>u/min</em>' }
-    ];
-    $('#ov-factory-stats').innerHTML = stats.map((st) =>
-      `<div class="stat-row"><span class="stat-label">${st.label}<small>${st.sub}</small></span><span class="stat-val">${st.val}</span></div>`
-    ).join('');
-
-    // Catégories
-    const cats = E.consumerCategories;
-    $('#ov-cat-total').textContent = `${fmtGW(E.totalConsumptionMW, 2)} au total`;
-    $('#ov-cat-bar').innerHTML = cats.map((c) =>
-      `<span class="stacked-seg" data-w="${Math.max(1.2, c.share).toFixed(1)}%" style="--seg-color:${esc(c.color)};background:${esc(c.color)}" title="${esc(c.label)} : ${fmtGW(c.totalMW)} (${pct(c.share)})"></span>`
-    ).join('');
-    $('#ov-cat-legend').innerHTML = cats.map((c) => {
-      const rows = E.consumers.filter((r) => r.category === c.key).slice(0, 3);
-      const top = rows.map((r) => `<span>${esc(r.name)} <b>${fmt(r.totalInput / 1000, 2)} GW</b></span>`).join('');
-      return `<div class="cat-card" style="--cat-color:${esc(c.color)}">` +
-        `<div class="cat-card-head"><span class="dot" style="background:${esc(c.color)};box-shadow:0 0 8px -1px ${esc(c.color)}"></span>` +
-        `<span class="name">${esc(c.label)}</span>` +
-        `<span class="share">${pct(c.share, 1)}</span><span class="mw">${fmt(c.totalMW / 1000, 2)} GW</span></div>` +
-        `<div class="cat-card-sub">${esc(c.active)} / ${esc(c.count)} machines actives</div>` +
-        `<div class="cat-card-top">${top}</div></div>`;
-    }).join('');
-
-    // Pôles
-    renderOverviewClusters();
-    animateBars(document);
+      const F = M.layers.foundations.coords, size = Math.max(1, 8 * k);
+      g.fillStyle = 'rgba(240,240,236,.6)';
+      for (let i = 0; i < F.length; i += 2) g.fillRect(sx(F[i]) - size / 2, sy(F[i + 1]) - size / 2, size, size);
+      const P = M.layers.machines.points, css = getComputedStyle(document.documentElement);
+      for (const active of [true, false]) { // l'arrêt par-dessus
+        g.fillStyle = css.getPropertyValue(active ? '--on' : '--off');
+        for (let i = 0; i < P.length; i += 3) {
+          const info = M.infos[P[i + 2]];
+          if (info.type === 'machine' && info.category !== 'Base & divers' && !!info.active === active) g.fillRect(sx(P[i]) - 1.75, sy(P[i + 1]) - 1.75, 3.5, 3.5);
+        }
+      }
+      $$('.ov-pin', host).forEach((b) => b.remove());
+      const placed = [];
+      poles.filter((z) => z.stopped).slice(0, 6).forEach((z) => {
+        const x = clamp(sx(z.x), 24, W - 24);
+        let y = sy(z.y) - 18;
+        for (const p of placed) if (Math.abs(p[0] - x) < 46 && Math.abs(p[1] - y) < 28) y = p[1] + (y > p[1] ? 30 : -30);
+        y = clamp(y, 18, H - 18);
+        placed.push([x, y]);
+        const text = `${z.name} : ${fmtInt(z.stopped)} machines à l\u2019arrêt sur ${fmtInt(z.machines)}`;
+        host.insertAdjacentHTML('beforeend', `<button class="ov-pin" type="button" data-zone="${z.i}" title="${esc(text)}" aria-label="${esc(text)}" style="left:${x}px;top:${y}px">${fmtInt(z.stopped)}</button>`);
+      });
+    };
+    img.onload = draw;
+    img.src = M.image;
+    new ResizeObserver(draw).observe(host);
   }
-
-  function renderOverviewClusters() {
-    const el = $('#ov-clusters');
-    if (!el) return;
-    if (!ZONES.length) {
-      el.innerHTML = '<p class="cluster-empty">Aucun pôle industriel détecté dans cette sauvegarde.</p>';
-      return;
-    }
-    el.innerHTML = ZONES.map((c, i) =>
-      `<button class="cluster-item" data-cluster="${i}" title="Voir ce pôle sur la carte — activité dominante : ${esc(c.activity || 'industrie')}">` +
-      `<span class="cluster-index">${String(i + 1).padStart(2, '0')}</span>` +
-      `<span class="cluster-body"><span class="cluster-name">${esc(c.name)}</span>` +
-      `<span class="cluster-meta">${c.machines} machines · ${c.generators} générateurs${c.outputMW > 0 ? ` · ${fmt(c.outputMW / 1000, 1)} GW` : ''}</span></span>` +
-      `<span class="cluster-count"><strong>${fmtInt(c.count)}</strong> pts</span></button>`
-    ).join('');
-    $$('.cluster-item', el).forEach((btn) => btn.addEventListener('click', () => {
-      goToCluster(+btn.getAttribute('data-cluster'));
-    }));
-  }
-
   /* ========================================================================
      ÉLECTRICITÉ
      ======================================================================== */
@@ -525,147 +401,23 @@
   }
 
   function renderPower() {
-    const prod = gwParts(E.totalProductionMW);
-    const cons = gwParts(E.totalConsumptionMW);
-    const bal = gwParts(Math.abs(E.balanceMW));
-    const minP = E.totalInputMinMW != null ? E.totalInputMinMW : E.totalConsumptionMW;
-    const maxP = E.totalInputMaxMW != null ? E.totalInputMaxMW : E.totalConsumptionMW;
-    const maxUsage = E.maxUsagePct != null ? E.maxUsagePct : E.usagePct;
-    const maxG = gwParts(maxP);
-    const kpis = [
-      {
-        label: 'Output total', value: prod.val, unit: prod.unit, color: '#ff8a1f', icon: ICO.bolt, meter: 100,
-        sub: `<strong>${esc(S.generatorActive)}</strong> générateurs actifs sur ${esc(S.generatorCount)} · ${E.sources.filter((s) => s.totalOutput > 0).length} sources`
-      },
-      {
-        label: 'Input actuel', value: cons.val, unit: cons.unit, color: '#3fb8ff', icon: ICO.plug, meter: E.usagePct,
-        sub: `<strong>${fmtInt(S.consumerActive)}</strong> consommateurs actifs sur ${fmtInt(S.consumerCount)}`
-      },
-      {
-        label: 'Conso max potentielle', value: maxG.val, unit: maxG.unit, color: '#ff6b6b', glow: 'rgba(255,107,107,.28)', icon: ICO.peak, meter: Math.min(100, maxUsage), cls: 'kpi-warn',
-        sub: `Min <strong>${fmtGW(minP, 1)}</strong> si tout le parc tourne · ${pct(maxUsage, 1)} de l\u2019output`
-      },
-      {
-        label: 'Bilan actuel', value: (E.balanceMW >= 0 ? '+' : '−') + bal.val, unit: bal.unit, color: '#2ee6a6', icon: ICO.scale, meter: 100 - E.usagePct,
-        sub: `Marge de <strong>${pct(100 - E.usagePct)}</strong> de la capacité`
-      },
-      {
-        label: 'Taux d\u2019utilisation', value: fmt(E.usagePct, 2), unit: '%', color: '#ffd166', icon: ICO.gauge, meter: E.usagePct,
-        sub: `Input actuel / Output total`
-      },
-      {
-        label: 'Stockage batteries', value: fmt(E.battery.storedMWh / 1000, 2), unit: 'GWh', color: '#a78bfa', icon: ICO.battery, meter: E.battery.chargePct,
-        sub: `${esc(E.battery.count)} × 100 MWh · charge ${pct(E.battery.chargePct)}`
-      }
-    ];
-    $('#pw-kpis').innerHTML = kpis.map(kpiCard).join('');
-
-    // Mix production
-    donut($('#pw-mix-donut'), E.sources.map((s) => ({
-      name: s.name, value: s.totalOutput, color: s.color,
-      display: `${fmt(s.totalOutput / 1000, 2)}${NBSP}GW`,
-      legend: `${fmt(s.totalOutput / 1000, 2)} GW (${pct(s.share)})`,
-    })), { display: `${fmt(E.totalProductionMW / 1000, 2)}${NBSP}GW`, label: 'PRODUCTION' }, { aria: 'Mix de production électrique' });
-    legendList($('#pw-mix-legend'), E.sources.map((s) => ({
-      name: s.name, icon: s.icon, sub: `${s.active}/${s.count} act.`,
-      value: `${fmt(s.totalOutput / 1000, 2)}${NBSP}GW`, extra: pct(s.share, 1)
-    })));
-
-    // Bilan
-    $('#pw-balance-badge').textContent = E.balanceMW >= 0 ? `Excédent ${signedGW(E.balanceMW)}` : `Déficit ${signedGW(E.balanceMW)}`;
-    $('#pw-balance-badge').className = 'badge ' + (E.balanceMW >= 0 ? 'badge-green' : 'badge-pink');
-    const usageW = Math.max(1.6, Math.min(100, E.usagePct));
-    const minUsage = E.totalProductionMW ? 100 * minP / E.totalProductionMW : 0;
-    const maxUsageV = E.totalProductionMW ? 100 * maxP / E.totalProductionMW : 0;
-    const remainingMax = E.totalProductionMW - maxP;
-    const peakCls = remainingMax >= 0 ? '' : ' is-over';
-    $('#pw-balance').innerHTML =
-      `<div class="balance-legend"><span><i style="background:#ff8a1f"></i>Production ${fmtGW(E.totalProductionMW, 2)}</span><span><i style="background:#3fb8ff"></i>Consommation ${fmtGW(E.totalConsumptionMW, 2)}</span></div>` +
-      `<div class="balance-track">` +
-      `<div class="balance-fill balance-prod" style="width:100%"></div>` +
-      `<div class="balance-fill balance-cons" data-w="${usageW.toFixed(2)}%"></div>` +
-      `</div>` +
-      `<div class="balance-scale"><span>0</span><span>${fmtGW(E.totalProductionMW / 2, 1)}</span><span>${fmtGW(E.totalProductionMW, 1)}</span></div>` +
-      `<div class="balance-figures">` +
-      `<div class="balance-fig"><span class="balance-fig-label">Consommé</span><span class="balance-fig-val" style="color:#8ed4ff">${pct(E.usagePct, 2)}</span><span class="balance-fig-sub">de la production</span></div>` +
-      `<div class="balance-fig"><span class="balance-fig-label">Marge</span><span class="balance-fig-val" style="color:#69e08f">${pct(100 - E.usagePct, 2)}</span><span class="balance-fig-sub">de la capacité</span></div>` +
-      `<div class="balance-fig"><span class="balance-fig-label">Puissance libre</span><span class="balance-fig-val" style="color:#ffc857">${fmtGW(E.totalProductionMW - E.totalConsumptionMW, 2)}</span><span class="balance-fig-sub">disponible</span></div>` +
-      `</div>` +
-      `<div class="peak-box${peakCls}">` +
-      `<div class="peak-top"><span>Potentiel de pointe<small>tout le parc en marche, à son réglage actuel</small></span><span class="peak-val">${fmtGW(maxP, 2)}</span></div>` +
-      `<div class="peak-track"><i data-w="${Math.min(100, Math.max(2, maxUsageV)).toFixed(2)}%"></i><b style="left:${Math.min(99.4, Math.max(0.6, minUsage)).toFixed(2)}%" title="Minimum : ${fmtGW(minP, 2)}"></b></div>` +
-      `<div class="peak-sub">Min <b>${fmtGW(minP, 2)}</b> · Max <b>${fmtGW(maxP, 2)}</b> · ${pct(maxUsageV, 1)} de l\u2019output${remainingMax >= 0 ? ` · marge restante <b>${fmtGW(remainingMax, 2)}</b>` : ` · <b>dépasse l\u2019output de ${fmtGW(-remainingMax, 2)}</b>`}</div>` +
-      `</div>`;
-    $('#pw-network-stats').innerHTML =
-      `<div class="mini-stat"><span class="mini-val">${esc(E.circuits)}</span><span class="mini-lab">circuits</span></div>` +
-      `<div class="mini-stat"><span class="mini-val">${fmtInt(E.wires)}</span><span class="mini-lab">câbles</span></div>` +
-      `<div class="mini-stat"><span class="mini-val">${esc(E.battery.count)}</span><span class="mini-lab">batteries</span></div>` +
-      `<div class="mini-stat"><span class="mini-val">${esc(S.generatorActive)}<small>/${esc(S.generatorCount)}</small></span><span class="mini-lab">gén. actifs</span></div>`;
-
-    // Catégories
-    const cats = E.consumerCategories;
-    donut($('#pw-cat-donut'), cats.map((c) => ({
-      name: c.label, value: c.totalMW, color: c.color,
-      display: `${fmt(c.totalMW / 1000, 2)}${NBSP}GW`,
-      legend: `${fmt(c.totalMW / 1000, 2)} GW (${pct(c.share)})`,
-      short: c.label,
-    })), { display: `${fmt(E.totalConsumptionMW / 1000, 2)}${NBSP}GW`, label: 'CONSOMMATION' }, { aria: 'Répartition de la consommation par catégorie' });
-    legendList($('#pw-cat-legend'), cats.map((c) => ({
-      name: c.label, color: c.color, sub: `${c.active}/${c.count} act.`,
-      value: `${fmt(c.totalMW / 1000, 2)}${NBSP}GW`, extra: pct(c.share, 1)
-    })));
-
-    // Top 10 + insights
-    const top = E.consumers.slice(0, 10);
-    const maxC = top.length ? top[0].totalInput : 1;
-    $('#pw-top-consumers').innerHTML = top.map((r, i) => barRow({
-      rank: i, icon: r.icon, name: r.name,
-      valueHtml: `<strong>${fmt(r.totalInput / 1000, 2)}</strong> GW <span class="muted">· ${pct(r.totalInput / E.totalConsumptionMW * 100, 1)}</span>`,
-      width: r.totalInput / maxC * 100, color: CAT_COLORS[r.category] || '#ff8a1f',
-      sub: `Moyenne ${fmt(r.avgInputAll, 1)} MW / machine (toutes) · ${fmt(r.avgInputActive, 1)} MW / machine active`
-    })).join('');
-
-    renderPowerInsights();
+    const deficit = E.balanceMW < 0;
+    const peakMW = E.totalInputMaxMW != null ? E.totalInputMaxMW : E.totalConsumptionMW;
+    $('#pw-kpis').innerHTML = [
+      { label: 'Courant utilisé', value: fmt(E.usagePct, 0), unit: '%', bad: deficit, sub: `${fmtGW(E.totalConsumptionMW, 1)} <span>sur</span> ${fmtGW(E.totalProductionMW, 1)}` },
+      { label: deficit ? 'Déficit' : 'Encore libre', value: fmt(Math.abs(E.balanceMW) / 1000, 1), unit: 'GW', bad: deficit, sub: deficit ? 'à combler' : 'avant de saturer le réseau' },
+      { label: 'Générateurs en marche', value: fmtInt(S.generatorActive), unit: `/ ${fmtInt(S.generatorCount)}`, sub: `${fmtInt(E.circuits)} circuits` },
+      batteryKpi()
+    ].map(kpiCard).join('');
+    $('#pw-balance').innerHTML = balanceBars([
+      { label: 'Production', mw: E.totalProductionMW, cls: 'is-prod' },
+      { label: 'Consommation', mw: E.totalConsumptionMW, cls: 'is-use' },
+      { label: 'Si tout tournait', mw: peakMW, cls: peakMW > E.totalProductionMW ? 'is-off' : 'is-peak' }
+    ]);
+    $('#pw-sources').innerHTML = powerBars(activeSources(), E.totalProductionMW, 'is-prod');
+    $('#pw-categories').innerHTML = powerBars(E.consumerCategories.map((c) => ({ name: c.label, mw: c.totalMW })), E.totalConsumptionMW, 'is-use');
     renderPowerFilterChips();
     renderPowerTable();
-    animateBars($('#tab-power'));
-  }
-
-  function renderPowerInsights() {
-    const el = $('#pw-insights');
-    if (!el) return;
-    const nuclear = E.sources.find((s) => s.cls === 'Build_GeneratorNuclear_C');
-    const fuel = E.sources.find((s) => s.cls === 'Build_GeneratorFuel_C');
-    const mfr = E.consumers.find((c) => c.cls === 'Build_ManufacturerMk1_C');
-    const water = E.consumers.find((c) => c.cls === 'Build_WaterPump_C');
-    const converter = E.consumers.find((c) => c.cls === 'Build_Converter_C');
-    const accel = E.consumers.find((c) => c.cls === 'Build_HadronCollider_C');
-    const minP = E.totalInputMinMW != null ? E.totalInputMinMW : E.totalConsumptionMW;
-    const maxP = E.totalInputMaxMW != null ? E.totalInputMaxMW : E.totalConsumptionMW;
-    const maxUsage = E.maxUsagePct != null ? E.maxUsagePct : E.usagePct;
-    const remaining = E.totalProductionMW - maxP;
-    const items = [];
-    if (accel && accel.totalInputMax > 0) {
-      const shareMax = E.totalProductionMW ? accel.totalInputMax / E.totalProductionMW * 100 : 0;
-      items.push({
-        color: '#ff6b6b',
-        title: `Accélérateurs de particules : ${fmtGW(accel.totalInputMin, 1)} à ${fmtGW(accel.totalInputMax, 1)} au pic`,
-        text: `${esc(accel.count)} accélérateurs (dont ${esc(accel.variableCount)} avec recette configurée) ne consomment que ${fmt(accel.totalInput, 1)} MW actuellement car aucun n\u2019est en production. Au maximum, ils pèseraient ${fmtGW(accel.totalInputMax, 2)}, soit ${pct(shareMax, 1)} de l\u2019output.`
-      });
-    }
-    items.push({
-      color: remaining >= 0 ? '#ffb347' : '#ff6b6b',
-      title: `Si tout le parc tournait : ${fmtGW(minP, 1)} à ${fmtGW(maxP, 1)}`,
-      text: `Soit ${pct(E.totalProductionMW ? minP / E.totalProductionMW * 100 : 0, 1)} à ${pct(maxUsage, 1)} de l\u2019output, ${remaining >= 0 ? `avec une marge restante de ${fmtGW(remaining, 1)} dans le pire cas` : `soit un déficit de ${fmtGW(-remaining, 1)} si tout le parc tourne au pic`}. Les machines à puissance variable (${esc(E.variableCount || 0)} machines) pèsent ${fmtGW(E.variableInputMinMW || 0, 1)} à ${fmtGW(E.variableInputMaxMW || 0, 1)}.`
-    });
-    if (nuclear) items.push({ color: '#ffd166', title: `${pct(nuclear.share, 1)} de l\u2019électricité vient du nucléaire`, text: `${esc(nuclear.active)} centrales actives sur ${esc(nuclear.count)}, chacune à ${fmt(nuclear.avgOutputActive, 0)} MW (potentiel ×2,5). Les ${nuclear.count - nuclear.active} autres ne produisent pas.` });
-    if (fuel) items.push({ color: '#3fb8ff', title: `${esc(fuel.count)} générateurs à carburant tournent à plein`, text: `${fmtGW(fuel.totalOutput, 1)} de sortie, soit ${fmt(fuel.avgOutputAll, 0)} MW par machine. Ils consomment 1 600 m³/min de carburant, exactement la production des raffineries.` });
-    if (mfr) items.push({ color: '#ff9f1c', title: `Les fabricants sont le 1ᵉʳ poste de consommation actuel`, text: `${esc(mfr.count)} machines (dont ${esc(mfr.active)} actives) totalisent ${fmtGW(mfr.totalInput, 2)}, soit ${pct(mfr.totalInput / E.totalConsumptionMW * 100, 1)} de l\u2019input. Si tout le parc tournait : ${fmtGW(mfr.totalInputMax, 1)}.` });
-    if (water) items.push({ color: '#38bdf8', title: `Les pompes à eau pèsent ${pct(water.totalInput / E.totalConsumptionMW * 100, 1)} de la consommation`, text: `${esc(water.active)} pompes actives sur ${esc(water.count)} pour ${fmtGW(water.totalInput, 2)} — principalement l\u2019eau de refroidissement des centrales.` });
-    if (converter) items.push({ color: '#ff4d8d', title: `Convertisseurs : ${fmtGW(converter.totalInput, 2)} aujourd\u2019hui, jusqu\u2019à ${fmtGW(converter.totalInputMax, 1)} au pic`, text: `Sur ${esc(converter.count)} convertisseurs, ${esc(converter.active)} sont en production. Leur plage de fonctionnement au réglage actuel va de ${fmtGW(converter.totalInputMin, 2)} à ${fmtGW(converter.totalInputMax, 2)}.` });
-    el.innerHTML = items.map((it) =>
-      `<div class="insight"><span class="insight-bar" style="background:${it.color}"></span><div><div class="insight-title">${it.title}</div><div class="insight-text">${it.text}</div></div></div>`
-    ).join('');
   }
 
   function renderPowerFilterChips() {
@@ -718,12 +470,11 @@
     rows = sortRows(rows, pwState.sortKey, pwState.sortDir);
     const tbody = $('#pw-tbody');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="empty-row">Aucun type de machine ne correspond à ce filtre.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-row">Aucun type de machine ne correspond à ce filtre.</td></tr>';
       $('#pw-tfoot').innerHTML = '';
       return;
     }
     tbody.innerHTML = rows.map((r) => {
-      const color = CAT_COLORS[r.category] || '#8ea3b8';
       const canMap = mapRichClasses.has(r.cls);
       const isGen = r.isGenerator;
       const actualCell = (!isGen && r.totalInput > 0)
@@ -733,15 +484,14 @@
         ? `<span class="cell-num-main cell-orange">${fmt(r.totalOutput, 1)}</span><span class="cell-num-sub">${fmt(r.avgOutputAll, 1)} / machine</span>`
         : '<span class="cell-dim">—</span>';
       return `<tr class="${r.variable ? 'row-variable' : ''}">` +
-        `<td><div class="cell-main">${icon(r.icon)}<div><span class="cell-name">${esc(r.name)}${r.variable ? '<span class="var-badge" title="Puissance variable : la consommation oscille entre un minimum et un maximum pendant le cycle">min–max</span>' : ''}</span><span class="cell-sub">${esc(r.cls)}</span></div></div></td>` +
-        `<td><span class="cat-badge" style="--badge-color:${esc(color)}">${esc(r.categoryLabel)}</span></td>` +
+        `<td><div class="cell-main">${icon(r.icon)}<div><span class="cell-name">${esc(r.name)}${r.variable ? '<span class="var-badge" title="Puissance variable : la consommation oscille entre un minimum et un maximum pendant le cycle">min–max</span>' : ''}</span></div></div></td>` +
         `<td class="num">${fmtInt(r.count)}</td>` +
         `<td class="num">${fmtInt(r.active)}<span class="cell-num-sub">${pct(r.count ? r.active / r.count * 100 : 0, 0)}</span></td>` +
         `<td class="num">${inputRangeMachineCell(r)}</td>` +
         `<td class="num">${inputRangeTotalCell(r)}</td>` +
         `<td class="num">${actualCell}</td>` +
         `<td class="num">${prodCell}</td>` +
-        `<td class="num">${canMap ? `<button class="map-link" data-map-cls="${esc(r.cls)}" data-map-name="${esc(r.name)}" title="Voir sur la carte">${ICO.pin} Carte</button>` : '<span class="cell-dim">—</span>'}</td>` +
+        `<td class="num">${canMap ? `<button class="map-link" data-map-cls="${esc(r.cls)}" data-map-name="${esc(r.name)}" title="Voir sur la carte">${PIN_ICON} Carte</button>` : '<span class="cell-dim">—</span>'}</td>` +
         `</tr>`;
     }).join('');
 
@@ -757,7 +507,7 @@
       ? `<span class="range-total ${maxSpread ? 'is-variable' : ''}">${maxSpread ? `<span class="r-min">${fmt(sumMin, digits)}</span>` : ''}<span class="r-max">${fmt(sumMax, digits)}</span></span>`
       : '<span class="cell-dim">—</span>';
     $('#pw-tfoot').innerHTML = `<tr>` +
-      `<td colspan="2">TOTAL ${q || pwState.cat !== 'all' ? 'filtré' : 'réseau'} · ${rows.length} types</td>` +
+      `<td>TOTAL ${q || pwState.cat !== 'all' ? 'filtré' : 'réseau'} · ${rows.length} types</td>` +
       `<td class="num">${fmtInt(sumCount)}</td>` +
       `<td class="num">${fmtInt(sumActive)}</td>` +
       `<td class="num cell-dim">—</td>` +
@@ -791,32 +541,31 @@
     const fluid = rsTop.fluid.slice(0, nf);
     const maxSolid = rsTop.solid.length ? rsTop.solid[0].total : 1;
     const maxFluid = rsTop.fluid.length ? rsTop.fluid[0].total : 1;
-    const col = (title, sub, rows, max, color, form) =>
-      `<div class="bars-col"><h4 class="bars-title"><span class="dot" style="background:${color};box-shadow:0 0 8px ${color}"></span>${title}<em>${sub}</em></h4>` +
-      `<div class="bars-list" data-form="${form}">` +
+    const col = (title, sub, rows, max) =>
+      `<div class="bars-col"><h4 class="bars-title"><span>${title}</span><em>${sub}</em></h4>` +
+      `<div class="bars-list">` +
       (rows.length
-        ? rows.map((r, i) => barRow({
-            rank: i, icon: r.icon, name: r.name,
+        ? rows.map((r) => barRow({
+            icon: r.icon, name: r.name,
             valueHtml: `<strong>${fmt(r.total, 1)}</strong> ${esc(r.unit)}`,
-            width: r.total / max * 100, color
+            width: r.total / max * 100
           })).join('')
         : '<p class="bars-empty">Aucune ressource consommée.</p>') +
       `</div></div>`;
     host.dataset.ns = String(solid.length);
     host.dataset.nf = String(fluid.length);
     host.innerHTML =
-      col('Solides', 'u/min', solid, maxSolid, '#ff9f1c', 'solid') +
-      col('Liquides & gaz', 'm³/min', fluid, maxFluid, '#3fb8ff', 'fluid');
+      col('Solides', 'u/min', solid, maxSolid) +
+      col('Liquides & gaz', 'm³/min', fluid, maxFluid);
     const badge = $('#rs-top-badge');
     if (badge) badge.textContent = `Top ${solid.length} solides · ${fluid.length} fluides`;
-    animateBars(host);
   }
 
   // Ajoute automatiquement des lignes (et les répartit sur toute la hauteur) pour remplir la box
   function refitTopBars() {
     const host = $('#rs-top-bars');
     if (!host || !host.offsetParent) return;
-    const gap = 8, minH = 38;
+    const gap = 12, minH = 46;
     for (let pass = 0; pass < 4; pass++) {
       const lists = $$('.bars-list', host);
       let ns, nf;
@@ -844,19 +593,19 @@
     const K = R.kpis;
     const kpis = [
       {
-        label: 'Ressources consommées', value: fmtInt(K.resourceCount), unit: 'ressources', color: '#ff8a1f', icon: ICO.cube, meter: Math.min(100, K.resourceCount / 60 * 100),
+        label: 'Ressources consommées', value: fmtInt(K.resourceCount), unit: 'ressources',
         sub: `<strong>${R.consumption.filter((r) => r.total > 0 && r.form === 'RF_SOLID').length} solides</strong> · ${R.consumption.filter((r) => r.total > 0 && r.form !== 'RF_SOLID').length} liquides &amp; gaz`
       },
       {
-        label: 'Débit solide total', value: fmt(K.solidTotalPerMin, 1), unit: 'u/min', color: '#ffc857', icon: ICO.solid,
+        label: 'Débit solide total', value: fmt(K.solidTotalPerMin, 1), unit: 'u/min',
         sub: `Usines <strong>${fmt(K.factoryInputsSolid, 1)}</strong> · générateurs ${fmt(K.generatorInputsSolid, 1)} u/min`
       },
       {
-        label: 'Débit liquides & gaz', value: fmt(K.fluidTotalPerMin, 1), unit: 'm³/min', color: '#3fb8ff', icon: ICO.fluid,
+        label: 'Débit liquides & gaz', value: fmt(K.fluidTotalPerMin, 1), unit: 'm³/min',
         sub: `Usines <strong>${fmt(K.factoryInputsFluid, 1)}</strong> · générateurs ${fmt(K.generatorInputsFluid, 1)} m³/min`
       },
       {
-        label: 'Machines de recette actives', value: `${fmtInt(K.activeRecipeMachines)}`, unit: `/ ${fmtInt(K.transformMachineTotal)}`, color: '#a78bfa', icon: ICO.gear, meter: K.activeRecipeMachines / K.transformMachineTotal * 100,
+        label: 'Machines de recette actives', value: `${fmtInt(K.activeRecipeMachines)}`, unit: `/ ${fmtInt(K.transformMachineTotal)}`,
         sub: `<strong>${esc(K.distinctRecipes)} recettes</strong> distinctes · ${esc(K.activeRecipeLines)} lignes machine × recette`
       }
     ];
@@ -875,8 +624,8 @@
     $('#rs-gen-fuels').innerHTML = genFuels.map((g) => {
       const chips = [];
       if (g.fuelKey) chips.push(`<span class="gen-chip">${icon(g.fuelIcon, '')}<span>${esc(g.fuelName)}</span><b>${fmt(g.fuelPerMin, g.fuelUnit === 'm³/min' ? 0 : 1)}</b><span>${esc(g.fuelUnit)}</span></span>`);
-      if (g.waterPerMin > 0) chips.push(`<span class="gen-chip gen-water">${icon(waterIcon, '')}<span>Eau</span><b>${fmt(g.waterPerMin, 0)}</b><span>m³/min</span></span>`);
-      if (g.byproductKey && g.byproductPerMin > 0) chips.push(`<span class="gen-chip gen-by">${icon(g.byproductIcon, '')}<span>${esc(g.byproductName)}</span><b>${fmt(g.byproductPerMin, 0)}</b><span>${esc(g.byproductUnit)}</span></span>`);
+      if (g.waterPerMin > 0) chips.push(`<span class="gen-chip">${icon(waterIcon, '')}<span>Eau</span><b>${fmt(g.waterPerMin, 0)}</b><span>m³/min</span></span>`);
+      if (g.byproductKey && g.byproductPerMin > 0) chips.push(`<span class="gen-chip">${icon(g.byproductIcon, '')}<span>${esc(g.byproductName)}</span><b>${fmt(g.byproductPerMin, 0)}</b><span>${esc(g.byproductUnit)}</span></span>`);
       return `<div class="gen-fuel-item"><div class="gen-head">${icon(g.generatorIcon)}` +
         `<div class="gen-title">${esc(g.generatorName)}<small>${esc(g.count)} actifs · ${fmt(GWorMW(g.outputMW), 2)} ${Math.abs(g.outputMW) >= 1000 ? 'GW' : 'MW'}</small></div>` +
         `<span class="gen-power">${fmt(g.outputMW, 0)} MW</span></div><div class="gen-rows">${chips.join('')}</div></div>`;
@@ -887,7 +636,6 @@
     renderRecipeFilterChips();
     renderRecipeTable();
     refitTopBars();
-    animateBars($('#tab-resources'));
   }
   const GWorMW = (mw) => (Math.abs(mw) >= 1000 ? mw / 1000 : mw);
 
@@ -920,8 +668,6 @@
       return true;
     });
     rows = sortRows(rows, rsState.sortKey, rsState.sortDir);
-    const maxSolid = Math.max(1, ...R.consumption.filter((r) => r.form === 'RF_SOLID').map((r) => r.total));
-    const maxFluid = Math.max(1, ...R.consumption.filter((r) => r.form !== 'RF_SOLID').map((r) => r.total));
     const tbody = $('#rs-tbody');
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="6" class="empty-row">Aucune ressource ne correspond à ce filtre.</td></tr>';
@@ -929,20 +675,15 @@
       return;
     }
     tbody.innerHTML = rows.map((r) => {
-      const fluid = r.form !== 'RF_SOLID';
-      const color = fluid ? '#3fb8ff' : '#ff9f1c';
-      const max = fluid ? maxFluid : maxSolid;
-      const w = r.total > 0 ? Math.max(2, r.total / max * 100) : 0;
-      const formClass = r.form === 'RF_LIQUID' ? 'LIQUID' : r.form === 'RF_GAS' ? 'GAZ' : 'SOLID';
       let prodSub = '';
       if (r.producedByGenerators > 0 && r.producedByRecipes > 0) prodSub = `<span class="cell-num-sub">dont ${fmt(r.producedByRecipes, 1)} recettes · ${fmt(r.producedByGenerators, 1)} gén.</span>`;
       else if (r.producedByGenerators > 0) prodSub = `<span class="cell-num-sub">sous-produit générateurs</span>`;
       else if (r.producedByRecipes > 0) prodSub = `<span class="cell-num-sub">recettes actives</span>`;
       return `<tr>` +
-        `<td><div class="cell-main">${icon(r.icon)}<div><span class="cell-name">${esc(r.name)}</span><span class="cell-sub">${esc(r.key)}</span></div></div></td>` +
-        `<td><span class="form-pill form-${formClass}">${esc(r.formLabel)}</span></td>` +
+        `<td><div class="cell-main">${icon(r.icon)}<div><span class="cell-name">${esc(r.name)}</span></div></div></td>` +
+        `<td>${esc(r.formLabel)}</td>` +
         `<td class="num">${r.total > 0
-          ? `<span class="cell-num-main">${fmt(r.total, 1)}${NBSP}<small class="muted">${esc(r.unit)}</small></span><div class="res-bar"><i data-w="${w.toFixed(1)}%" style="--bar-color:${color}"></i></div>`
+          ? `<span class="cell-num-main">${fmt(r.total, 1)}${NBSP}<small class="muted">${esc(r.unit)}</small></span>`
           : '<span class="cell-dim">—</span>'}</td>` +
         `<td class="num">${r.factories > 0 ? fmt(r.factories, 1) : '<span class="cell-dim">—</span>'}</td>` +
         `<td class="num">${r.generators > 0 ? `<span class="cell-pink">${fmt(r.generators, 1)}</span>` : '<span class="cell-dim">—</span>'}</td>` +
@@ -958,7 +699,6 @@
       th.classList.remove('sort-asc', 'sort-desc');
       if (th.getAttribute('data-sort') === rsState.sortKey) th.classList.add(rsState.sortDir > 0 ? 'sort-asc' : 'sort-desc');
     });
-    animateBars($('#rs-table'));
   }
 
   function renderRecipeFilterChips() {
@@ -997,7 +737,7 @@
     tbody.innerHTML = rows.map((r) => {
       const recIcon = r.outputs && r.outputs.length ? r.outputs[0].icon : null;
       return `<tr>` +
-        `<td><div class="cell-main">${icon(recIcon)}<div><span class="cell-name">${esc(r.recipeName)}</span><span class="cell-sub">${esc(r.recipeKey)}</span></div></div></td>` +
+        `<td><div class="cell-main">${icon(recIcon)}<div><span class="cell-name">${esc(r.recipeName)}</span></div></div></td>` +
         `<td><div class="cell-main">${icon(r.machineIcon)}<div><span class="cell-name">${esc(r.machineName)}</span></div></div></td>` +
         `<td class="num">${esc(r.count)}</td>` +
         `<td class="num"><span class="cell-num-main">${fmt(r.cyclesPerMin, 1)}</span><span class="cell-num-sub">horloge moy. ×${fmt(r.avgPotential, 2)}${r.boostCount ? ` · ${esc(r.boostCount)} boostés` : ''}</span></td>` +
@@ -2742,16 +2482,15 @@
       const on = b.getAttribute('data-tab') === name;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && changed) b.scrollIntoView({ block: 'nearest', inline: 'center' }); // menu horizontal sur mobile
     });
     $$('.tab-panel').forEach((p) => p.classList.toggle('is-active', p.id === 'tab-' + name));
     if (changed && !opts.keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
 
     if (name !== 'map') {
-      const panel = $('#tab-' + name);
       if (window.Analysis) window.Analysis.render(name);
       requestAnimationFrame(() => {
         if (name === 'resources') refitTopBars();
-        replayAnimations(panel);
       });
     }
 
@@ -2774,7 +2513,7 @@
     }
   }
 
-  window.App = { showTab };
+  window.App = { showTab, renderOverviewStatus };
   window.MapView = MapView;
   function openOnMap(cls, name) {
     pendingMapRequest = { type: 'class', cls, name };
