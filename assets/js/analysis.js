@@ -639,7 +639,7 @@ window.Analysis = (function () {
         <div class="panel span-7"><div class="panel-head"><h3><span>Machines</span> : ${fmtInt(mch.addedCount)} ajoutée${mch.addedCount > 1 ? 's' : ''} · ${fmtInt(mch.removedCount)} retirée${mch.removedCount > 1 ? 's' : ''} · ${fmtInt(mch.modifiedCount)} modifiée${mch.modifiedCount > 1 ? 's' : ''}</h3>
           <div class="an-tools">${mch.addedCount ? `<button class="btn btn-sm" data-cmp-mach="added" type="button">Ajoutées sur la carte</button>` : ''}${mch.removedCount ? `<button class="btn btn-sm" data-cmp-mach="removed" type="button">Retirées sur la carte</button>` : ''}</div></div>
           <div class="table-wrap table-scroll"><table class="data-table"><thead><tr><th></th><th>Machine</th><th>Recette / changement</th><th class="num">Position</th></tr></thead><tbody>
-          ${mch.added.slice(0, 60).map((x) => machineRow(x, 'added')).join('')}${mch.removed.slice(0, 60).map((x) => machineRow(x, 'removed')).join('')}${mch.modified.slice(0, 60).map(modRow).join('') || '<tr><td colspan="4" class="muted">Aucune différence.</td></tr>'}
+          ${mch.added.slice(0, 60).map((x) => machineRow(x, 'added')).join('')}${mch.removed.slice(0, 60).map((x) => machineRow(x, 'removed')).join('')}${mch.modified.slice(0, 60).map(modRow).join('')}${mch.addedCount + mch.removedCount + mch.modifiedCount ? '' : '<tr><td colspan="4" class="muted">Aucune différence.</td></tr>'}
           </tbody></table></div>
           <p class="table-note">Une machine est reconnue par sa position et son type ; une machine démontée puis rebuilt au même endroit n'apparaît donc pas comme ajoutée.</p></div>
         <div class="panel span-5"><div class="panel-head"><h3>Autres bâtiments et réseaux</h3></div>
